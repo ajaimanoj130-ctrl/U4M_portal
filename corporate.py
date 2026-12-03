@@ -2,7 +2,7 @@
 def _photo(pid, alt, wide=False):
     return '<figure style="margin:0;overflow:hidden;border-radius:8px"><img src="https://images.pexels.com/photos/{0}/pexels-photo-{0}.jpeg?auto=compress&amp;cs=tinysrgb&amp;w={1}" alt="{2}" loading="{3}" style="display:block;width:100%;height:{4};object-fit:cover"><figcaption style="font-size:11px;padding:5px;color:#666">Illustrative photography · Pexels</figcaption></figure>'.format(pid, 1600 if wide else 800, alt, 'eager' if wide else 'lazy', 'clamp(240px,36vw,480px)' if wide else '220px')
 NAV = '<a href="/company/who-we-are">About Us</a><a href="/company/education">Schools &amp; Institutions</a><a href="/company/industrial">Professional Workwear</a><a href="/company/contact">Contact</a>'
-STYLE = """<style>body,header,main,footer{background:#fff;color:#000}header nav{font:400 15px Arial,Helvetica,sans-serif;gap:24px}header .portal-link,.cta,.secondary{background:#fff;color:#000;border:1px solid #000;font-weight:400;text-decoration:none}.hero,.corporate-hero,.page-banner,.feature>div,.feature>div+div{background:#fff;color:#000;border:0;border-radius:0}.corporate-hero p,.corporate-hero figure figcaption{color:#000!important}.sector,.sector:hover{background:#fff;color:#000;border:1px solid #ddd;border-radius:0}.sector-number{color:#000}.intro{padding:48px 0}.sector-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.corporate-hero{padding:36px 0}.page-banner{padding:36px 0}footer{border-top:1px solid #ddd}@media(max-width:700px){.sector-grid{grid-template-columns:1fr}}</style>"""
+STYLE = ""
 def wrap(body):
     return STYLE + body
 def card(slug,title,description,pid):
@@ -23,8 +23,3 @@ PAGES = {
 'industries':wrap(banner('Our collections','Uniform solutions for education and professional workplaces.')+cards),
 }
 PAGES['uniforms']=PAGES['industries']
-
-# Burgundy corporate theme
-STYLE_BURGUNDY = "<style>body,header,main,footer,.hero,.corporate-hero,.page-banner,.feature>div,.sector,.sector:hover{background:#111111!important;color:#fff!important}header a,nav a,main a,main h1,main h2,main h3,main p,main small,main span,.corporate-hero p,.corporate-hero figure figcaption,figure figcaption{color:#fff!important}header .portal-link,.cta,.secondary{background:#fff!important;color:#111111!important;border:1px solid #fff!important}.sector,footer{border-color:#555555!important}main article{background:#1C1C1C;color:#fff;border-color:#555555}</style>"
-HOME += STYLE_BURGUNDY
-PAGES = {slug: body + STYLE_BURGUNDY for slug, body in PAGES.items()}
