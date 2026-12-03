@@ -23,3 +23,8 @@ PAGES = {
 'industries':wrap(banner('Our collections','Uniform solutions for education and professional workplaces.')+cards),
 }
 PAGES['uniforms']=PAGES['industries']
+
+# Burgundy corporate theme
+STYLE_BURGUNDY = "<style>body,header,main,footer,.hero,.corporate-hero,.page-banner,.feature>div,.sector,.sector:hover{background:#650f2b!important;color:#fff!important}header a,nav a,main a,main h1,main h2,main h3,main p,main small,main span,.corporate-hero p,.corporate-hero figure figcaption,figure figcaption{color:#fff!important}header .portal-link,.cta,.secondary{background:#fff!important;color:#650f2b!important;border:1px solid #fff!important}.sector,footer{border-color:#a66b7e!important}main article{background:#791b38;color:#fff;border-color:#a66b7e}</style>"
+HOME += STYLE_BURGUNDY
+PAGES = {slug: body + STYLE_BURGUNDY for slug, body in PAGES.items()}
