@@ -43,3 +43,6 @@ body:has(.corporate-hero) .sector:hover{background:#b50000}body:has(.corporate-h
 
 /* Black monochrome logo on brand-red header. */
 header img{filter:grayscale(1) contrast(1.5);mix-blend-mode:multiply;}
+
+/* Black full-width homepage hero, including the photograph area. */
+body:has(.corporate-hero) .corporate-hero{background:#000;color:#fff;border-bottom:0}body:has(.corporate-hero) .corporate-hero figure{background:#000}
