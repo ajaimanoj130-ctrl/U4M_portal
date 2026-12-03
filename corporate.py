@@ -1,7 +1,7 @@
 # Corporate presentation only; portal and database remain unchanged.
 def _photo(pid, alt, wide=False):
     return '<figure style="margin:0;overflow:hidden;border-radius:8px"><img src="https://images.pexels.com/photos/{0}/pexels-photo-{0}.jpeg?auto=compress&amp;cs=tinysrgb&amp;w={1}" alt="{2}" loading="{3}" style="display:block;width:100%;height:{4};object-fit:cover"><figcaption style="font-size:11px;padding:5px;color:#666">Illustrative photography · Pexels</figcaption></figure>'.format(pid, 1600 if wide else 800, alt, 'eager' if wide else 'lazy', 'clamp(240px,36vw,480px)' if wide else '220px')
-NAV = '<a href="/company/who-we-are">About Us</a><a href="/company/education">Schools &amp; Institutions</a><a href="/company/industrial">Professional Workwear</a><a href="/company/contact">Contact</a>'
+NAV = '<a href="/company/who-we-are">About Us</a><a href="/company/uniforms">Uniforms</a><a href="/company/industries">Industries</a><a href="/company/approach">Our Approach</a><a href="/company/contact">Contact</a>'
 STYLE = ""
 def wrap(body):
     return STYLE + body
@@ -12,7 +12,7 @@ def banner(title,description):
 def enquiry():
     return '<section class="intro"><h2>Let’s discuss your uniforms.</h2><a class="cta" href="/company/contact">Request a quotation →</a></section>'
 cards = '<div class="sector-grid">'+card('education','Schools &amp; Institutions','Uniforms for schools, colleges and educational institutions.',24971955)+card('industrial','Professional Workwear','Practical uniforms for industrial and corporate teams.',3862130)+'</div>'
-HOME = wrap('<section class="hero corporate-hero"><div><small>U4M / UNIFORMS THAT CARE</small><h1>Made for people.<br>Built for work.</h1><p>Custom uniform manufacturing for education and professional workplaces.</p><a class="cta" href="/company/contact">Request a quotation →</a></div>'+_photo(24971955,'School uniform inspiration',True)+'</section><section><h2>Two collections. One uniform partner.</h2>'+cards+'</section><section class="intro"><h2>From design to delivery.</h2><p>Fabric selection, sampling, production, quality checks and coordinated supply.</p><a href="/company/who-we-are">About U4M →</a></section><section class="intro"><h2>My U4M</h2><p>School-specific catalogues and ordering for participating institutions.</p><a class="cta" href="/portal">Open My U4M →</a></section><section class="intro"><h2>Need uniforms for another industry?</h2><p>We can discuss custom uniform solutions tailored to your business.</p></section>'+enquiry())
+HOME = wrap('<section class="hero corporate-hero"><div><small>U4M / UNIFORMS THAT CARE</small><h1>Made for people.<br>Built for work.</h1><p>Custom uniform manufacturing for education and professional workplaces.</p><a class="cta" href="/company/contact">Request a quotation →</a></div>'+_photo(24971955,'School uniform inspiration',True)+'</section><section><h2>Two collections. One uniform partner.</h2>'+cards+'</section><section class="intro"><h2>From design to delivery.</h2><p>Fabric selection, sampling, production, quality checks and coordinated supply.</p><a href="/company/who-we-are">About U4M →</a></section><section class="intro"><h2>Need uniforms for another industry?</h2><p>We can discuss custom uniform solutions tailored to your business.</p></section>'+enquiry())
 def catalogue(title,description,pid,products):
     return wrap(banner(title,description)+_photo(pid,title,True)+'<section><h2>Our collection</h2><div class="sector-grid">'+''.join('<article><h3>'+name+'</h3><p>'+desc+'</p></article>' for name,desc in products)+'</div></section>'+enquiry())
 PAGES = {
@@ -23,3 +23,5 @@ PAGES = {
 'industries':wrap(banner('Our collections','Uniform solutions for education and professional workplaces.')+cards),
 }
 PAGES['uniforms']=PAGES['industries']
+
+PAGES['approach']=wrap(banner('Our Approach','From design to delivery.')+'<section class="intro"><p>Requirements, fabric selection, sampling, manufacturing, quality checks and delivery.</p></section>'+enquiry())
