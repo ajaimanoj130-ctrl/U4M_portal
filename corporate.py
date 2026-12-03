@@ -25,6 +25,6 @@ PAGES = {
 PAGES['uniforms']=PAGES['industries']
 
 # Burgundy corporate theme
-STYLE_BURGUNDY = "<style>body,header,main,footer,.hero,.corporate-hero,.page-banner,.feature>div,.sector,.sector:hover{background:#C8102E!important;color:#fff!important}header a,nav a,main a,main h1,main h2,main h3,main p,main small,main span,.corporate-hero p,.corporate-hero figure figcaption,figure figcaption{color:#fff!important}header .portal-link,.cta,.secondary{background:#fff!important;color:#C8102E!important;border:1px solid #fff!important}.sector,footer{border-color:#E88A99!important}main article{background:#B10E29;color:#fff;border-color:#E88A99}</style>"
+STYLE_BURGUNDY = "<style>body,header,main,footer,.hero,.corporate-hero,.page-banner,.feature>div,.sector,.sector:hover{background:#111111!important;color:#fff!important}header a,nav a,main a,main h1,main h2,main h3,main p,main small,main span,.corporate-hero p,.corporate-hero figure figcaption,figure figcaption{color:#fff!important}header .portal-link,.cta,.secondary{background:#fff!important;color:#111111!important;border:1px solid #fff!important}.sector,footer{border-color:#555555!important}main article{background:#1C1C1C;color:#fff;border-color:#555555}</style>"
 HOME += STYLE_BURGUNDY
 PAGES = {slug: body + STYLE_BURGUNDY for slug, body in PAGES.items()}
