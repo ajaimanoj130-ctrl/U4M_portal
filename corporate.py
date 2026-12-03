@@ -23,3 +23,15 @@ PAGES["sustainability"] = PAGES["sustainability"].replace('<section class="intro
 PAGES["circular"] = PAGES["circular"].replace('<section class="intro">', '<section class="intro"><h2>Explore repair and reuse</h2><p>Potential future services include repair, redistribution and end-of-life collection. Availability and processing partners must be confirmed before a program is offered.</p></section><section class="intro">', 1)
 PAGES["eco"] = PAGES["eco"].replace('<section class="intro">', '<section class="intro"><h2>Material choices with evidence</h2><p>Discuss recycled or lower-impact fabric options where suitable. Fibre composition, supplier documentation and performance requirements should be reviewed before selection.</p></section><section class="intro">', 1)
 PAGES["news"] = PAGES["news"].replace('<section class="intro">', '<section class="intro"><h2>Practical uniform insights</h2><p>When planning a uniform program, start with role requirements, fit trials and realistic replenishment schedules. Durable fabrics and clear care instructions can help extend garment life.</p></section><section class="intro">', 1)
+
+
+# Editorial photography: illustrative stock, not photographs of U4M premises.
+def _photo(pid, alt, wide=False):
+    return '<figure style="margin:0;overflow:hidden;border-radius:8px"><img src="https://images.pexels.com/photos/{0}/pexels-photo-{0}.jpeg?auto=compress&amp;cs=tinysrgb&amp;w={1}" alt="{2}" loading="{3}" style="display:block;width:100%;height:{4};object-fit:cover"><figcaption style="font-size:11px;padding:5px;color:#666">Illustrative photography · Pexels</figcaption></figure>'.format(pid, 1600 if wide else 800, alt, 'eager' if wide else 'lazy', 'clamp(240px,36vw,480px)' if wide else '220px')
+HOME = HOME.replace('<div class="hero-mark">U4M<span>WORK / WEAR / CARE</span></div>', _photo(31321013, 'Garment workers operating sewing machines in India', True))
+HOME = HOME.replace('<section class="intro"><small>YOUR UNIFORM PARTNER', '<section style="margin:24px 0">' + _photo(32399705, 'Textile workers sorting fabric in India', True) + '</section><section class="intro"><small>YOUR UNIFORM PARTNER', 1)
+_photo_pages = {'education':(24971955,'Students in school uniforms'), 'machinery':(31199574,'Textile sewing machine operator'), 'expertise':(31019532,'Indian garment production'), 'who-we-are':(31019536,'Indian textile worker'), 'history':(31030993,'Garment manufacturing'), 'uniforms':(31199568,'Sewing fabric'), 'careers':(32048358,'Skilled textile worker'), 'mission':(31321017,'Textile production'), 'sustainability':(32399705,'Fabric sorting'), 'industrial':(31199565,'Industrial garment production')}
+for _slug, (_pid, _alt) in _photo_pages.items():
+    if _slug in PAGES:
+        PAGES[_slug] = PAGES[_slug].replace('</section>', '</section>' + _photo(_pid, _alt, True), 1)
+HOME = HOME.replace('<span class="sector-number">01</span>', _photo(24971955, 'Students in school uniforms') + '<span class="sector-number">01</span>', 1)
