@@ -66,3 +66,19 @@ body:has(.corporate-hero) footer,body:has(.page-banner) footer{background:#15171
 body:has(.page-banner) article,body:has(.page-banner) .sector,body:has(.page-banner) .related a{background:#30353b;color:#f4f5f6;border-color:#454b51}
 .intro{padding:65px 0 30px}
 @media(max-width:800px){.corporate-hero{min-height:0}header{padding:15px 4%}}
+
+/* Premium minimalist public website */
+header{background:#fff;color:#151515;border-bottom:1px solid #e7e7e7;padding:22px 5%}
+header img{background:transparent;padding:0;filter:none;mix-blend-mode:normal}
+header nav,header nav a,header nav summary{color:#171717}
+header .submenu{background:#fff;color:#171717}
+header .submenu a:hover{color:#c9232c}
+body:has(.corporate-hero),body:has(.page-banner){background:#fff;color:#171717}
+body:has(.corporate-hero) .corporate-hero{background:#f5f5f3;color:#171717;border-bottom:0;box-shadow:none}
+body:has(.corporate-hero) p,body:has(.corporate-hero) figcaption{color:#555!important}
+.corporate-hero figure img{filter:none;border-radius:0}
+body:has(.corporate-hero) .sector,body:has(.page-banner) article,body:has(.page-banner) .sector,body:has(.page-banner) .related a{background:#fff;color:#171717;border:1px solid #e5e5e5;border-radius:0}
+body:has(.corporate-hero) .sector:hover{background:#f6f6f6;border-color:#c9232c}
+.sector-number{color:#c9232c}
+.feature>div,.feature>div+div,.page-banner{background:#f4f4f2;color:#171717}
+body:has(.corporate-hero) footer,body:has(.page-banner) footer{background:#f5f5f3;color:#171717;border-top:1px solid #ddd}
