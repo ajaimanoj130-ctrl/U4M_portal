@@ -82,3 +82,9 @@ body:has(.corporate-hero) .sector:hover{background:#f6f6f6;border-color:#c9232c}
 .sector-number{color:#c9232c}
 .feature>div,.feature>div+div,.page-banner{background:#f4f4f2;color:#171717}
 body:has(.corporate-hero) footer,body:has(.page-banner) footer{background:#f5f5f3;color:#171717;border-top:1px solid #ddd}
+
+/* Sweeping red brand wave behind the hero content and photograph. */
+body:has(.corporate-hero) .corporate-hero{position:relative;isolation:isolate;background:#f5f5f3}
+.corporate-hero::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 600' preserveAspectRatio='none'%3E%3Cpath fill='%23c9232c' d='M0 490 C300 610 510 420 760 320 S1200 90 1440 180 L1440 600 L0 600 Z'/%3E%3C/svg%3E");background-size:100% 100%;background-repeat:no-repeat}
+body:has(.corporate-hero) .corporate-hero .cta{box-shadow:0 0 0 1px #fff}
+@media(max-width:800px){.corporate-hero::before{background-size:100% 65%;background-position:bottom}}
