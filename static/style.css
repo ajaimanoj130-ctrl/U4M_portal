@@ -88,3 +88,7 @@ body:has(.corporate-hero) .corporate-hero{position:relative;isolation:isolate;ba
 .corporate-hero::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 600' preserveAspectRatio='none'%3E%3Cpath fill='%23c9232c' d='M0 490 C300 610 510 420 760 320 S1200 90 1440 180 L1440 600 L0 600 Z'/%3E%3C/svg%3E");background-size:100% 100%;background-repeat:no-repeat}
 body:has(.corporate-hero) .corporate-hero .cta{box-shadow:0 0 0 1px #fff}
 @media(max-width:800px){.corporate-hero::before{background-size:100% 65%;background-position:bottom}}
+
+/* Subtle lower-edge wave */
+.corporate-hero::before{background-size:100% 25%;background-position:bottom}
+@media(max-width:800px){.corporate-hero::before{background-size:100% 18%;background-position:bottom}}
