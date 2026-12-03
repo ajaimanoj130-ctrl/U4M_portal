@@ -28,8 +28,8 @@ PAGES["news"] = PAGES["news"].replace('<section class="intro">', '<section class
 # Editorial photography: illustrative stock, not photographs of U4M premises.
 def _photo(pid, alt, wide=False):
     return '<figure style="margin:0;overflow:hidden;border-radius:8px"><img src="https://images.pexels.com/photos/{0}/pexels-photo-{0}.jpeg?auto=compress&amp;cs=tinysrgb&amp;w={1}" alt="{2}" loading="{3}" style="display:block;width:100%;height:{4};object-fit:cover"><figcaption style="font-size:11px;padding:5px;color:#666">Illustrative photography · Pexels</figcaption></figure>'.format(pid, 1600 if wide else 800, alt, 'eager' if wide else 'lazy', 'clamp(240px,36vw,480px)' if wide else '220px')
-HOME = HOME.replace('<div class="hero-mark">U4M<span>WORK / WEAR / CARE</span></div>', _photo(31321013, 'Garment workers operating sewing machines in India', True))
-HOME = HOME.replace('<section class="intro"><small>YOUR UNIFORM PARTNER', '<section style="margin:24px 0">' + _photo(32399705, 'Textile workers sorting fabric in India', True) + '</section><section class="intro"><small>YOUR UNIFORM PARTNER', 1)
+HOME = HOME.replace('<div class="hero-mark">U4M<span>WORK / WEAR / CARE</span></div>', _photo(5371676, 'Hospitality uniform inspiration', True))
+HOME = HOME.replace('<section class="intro"><small>YOUR UNIFORM PARTNER', '<section style="margin:24px 0">' + _photo(5371570, 'Professional hospitality apparel inspiration', True) + '</section><section class="intro"><small>YOUR UNIFORM PARTNER', 1)
 _photo_pages = {'education':(24971955,'Students in school uniforms'), 'machinery':(31199574,'Textile sewing machine operator'), 'expertise':(31019532,'Indian garment production'), 'who-we-are':(31019536,'Indian textile worker'), 'history':(31030993,'Garment manufacturing'), 'uniforms':(31199568,'Sewing fabric'), 'careers':(32048358,'Skilled textile worker'), 'mission':(31321017,'Textile production'), 'sustainability':(32399705,'Fabric sorting'), 'industrial':(31199565,'Industrial garment production')}
 for _slug, (_pid, _alt) in _photo_pages.items():
     if _slug in PAGES:
