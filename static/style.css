@@ -22,3 +22,17 @@ header nav{font-family:Arial,Helvetica,sans-serif;font-size:15px;gap:18px;line-h
 /* Full-bleed corporate hero with soft grey shadow. */
 body:has(.corporate-hero){overflow-x:clip}
 .corporate-hero{width:100vw;max-width:none;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);border-radius:0;padding-left:max(6vw,calc((100vw - 1110px)/2));padding-right:max(6vw,calc((100vw - 1110px)/2));box-shadow:0 14px 30px 8px rgba(110,110,110,.32);margin-bottom:40px}
+
+/* Black corporate navigation and homepage; preserve the logo asset and portal. */
+header{background:#000;color:#fff;border-bottom:0;display:grid;grid-template-columns:115px 1fr 115px}
+header nav{justify-content:center;color:#fff}
+header nav a,header nav summary{color:#fff}
+header .submenu{background:#000;color:#fff}
+header .submenu a:hover{color:#fff;text-decoration:underline}
+body:has(.corporate-hero){background:#000;color:#fff}
+body:has(.corporate-hero) .corporate-hero{background:#000}
+body:has(.corporate-hero) .sector{background:#000;color:#fff;border:1px solid #444}
+body:has(.corporate-hero) .sector:hover{background:#171717}
+body:has(.corporate-hero) p,body:has(.corporate-hero) figcaption{color:#fff!important}
+body:has(.corporate-hero) footer{background:#000;color:#fff}
+@media(max-width:800px){header{display:flex;justify-content:center}header nav{justify-content:center;width:100%}}
