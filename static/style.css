@@ -40,3 +40,6 @@ body:has(.corporate-hero) footer{background:#000;color:#fff}
 /* Brand red public homepage and navigation */
 header,header .submenu,body:has(.corporate-hero),body:has(.corporate-hero) .corporate-hero,body:has(.corporate-hero) .sector,body:has(.corporate-hero) footer{background:#d10000;color:#fff}
 body:has(.corporate-hero) .sector:hover{background:#b50000}body:has(.corporate-hero) .sector{border-color:#ffffff55}body:has(.corporate-hero) .cta{border:1px solid #fff}header nav a,header nav summary{color:#fff}
+
+/* Black monochrome logo on brand-red header. */
+header img{filter:brightness(0);}
