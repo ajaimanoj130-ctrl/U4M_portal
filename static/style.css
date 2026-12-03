@@ -36,3 +36,7 @@ body:has(.corporate-hero) .sector:hover{background:#171717}
 body:has(.corporate-hero) p,body:has(.corporate-hero) figcaption{color:#fff!important}
 body:has(.corporate-hero) footer{background:#000;color:#fff}
 @media(max-width:800px){header{display:flex;justify-content:center}header nav{justify-content:center;width:100%}}
+
+/* Brand red public homepage and navigation */
+header,header .submenu,body:has(.corporate-hero),body:has(.corporate-hero) .corporate-hero,body:has(.corporate-hero) .sector,body:has(.corporate-hero) footer{background:#d10000;color:#fff}
+body:has(.corporate-hero) .sector:hover{background:#b50000}body:has(.corporate-hero) .sector{border-color:#ffffff55}body:has(.corporate-hero) .cta{border:1px solid #fff}header nav a,header nav summary{color:#fff}
