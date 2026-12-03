@@ -37,7 +37,7 @@ def form(action,body,csrf=''): return f'<form method="post" action="{action}"><i
 def table(rows,fields):
     return '<div class="scroll"><table><tr>'+''.join('<th>'+e(f.title())+'</th>' for f in fields)+'</tr>'+''.join('<tr>'+''.join('<td>'+e(r[f])+'</td>' for f in fields)+'</tr>' for r in rows)+'</table></div>'
 def page(body):
-    return ('<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>U4M | Uniforms that care</title><link rel="stylesheet" href="/style.css"><header><a href="/" style="text-decoration:none"><span style="color:#111;font-size:32px;font-weight:800;letter-spacing:-2px;display:block">U4M</span></a><nav><a href="/">Home</a>'+NAV+'</nav></header><main>'+body+'</main><footer>U4M · Uniforms that care</footer></html>').encode()
+    return ('<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>U4M | Uniforms that care</title><link rel="stylesheet" href="/style.css"><header><a href="/"><img src="/logo.webp" alt="U4M"></a><nav><a href="/">Home</a>'+NAV+'</nav></header><main>'+body+'</main><footer>U4M · Uniforms that care</footer></html>').encode()
 def app(env,start):
     import time
     path=env['PATH_INFO']; method=env['REQUEST_METHOD']
@@ -91,7 +91,7 @@ def app(env,start):
             return send(page(content or 'Not found'), '200 OK' if content else '404 Not Found')
         if path!='/portal': return send(page('Not found'),'404 Not Found')
         options=''.join(f'<option value="{s["id"]}">{e(s["name"])}</option>' for s in schools)
-        if not u: return send(page('<h1>MyU4M</h1><p>Select your institution and sign in.</p>'+form('/login','<select name="school">'+options+'<option value="0">U4M administration</option></select>'+inp('login','Student ID / login')+inp('password','Password','password'))))
+        if not u: return send(page('<h1>My U4M</h1><p>Select your institution and sign in.</p>'+form('/login','<select name="school">'+options+'<option value="0">U4M administration</option></select>'+inp('login','Student ID / login')+inp('password','Password','password'))))
         csrf=u['csrf']; role=u['role']; school=u['school']
         body='<h1>'+e(role.title())+' dashboard</h1>'+form('/logout','Sign out ',csrf)
         fields=['id','product','size','qty','total','status']
