@@ -46,3 +46,23 @@ header img{filter:grayscale(1) contrast(1.5);mix-blend-mode:multiply;}
 
 /* Black full-width homepage hero, including the photograph area. */
 body:has(.corporate-hero) .corporate-hero{background:#000;color:#fff;border-bottom:0}body:has(.corporate-hero) .corporate-hero figure{background:#000}
+
+/* Industrial premium: charcoal, steel and restrained signal red. */
+header{background:#202327;border-bottom:1px solid #41464c;padding:20px 5%}
+header img{filter:none;mix-blend-mode:normal;background:#f1f2f3;padding:6px;border-radius:2px}
+header .submenu{background:#292d32}
+body:has(.corporate-hero),body:has(.page-banner){background:#202327;color:#f4f5f6}
+body:has(.corporate-hero) .corporate-hero{background:linear-gradient(120deg,#17191c,#343a40);box-shadow:none;border-bottom:1px solid #454b51;min-height:540px}
+body:has(.corporate-hero) .corporate-hero figure{background:transparent;margin:0}
+.corporate-hero figure img{filter:saturate(.65) contrast(1.08);border-radius:2px}
+body:has(.corporate-hero) .sector{background:#30353b;border:1px solid #454b51;border-radius:2px;padding:28px}
+body:has(.corporate-hero) .sector:hover{background:#414850;border-color:#e33338}
+.sector-number{color:#ff6266}
+body:has(.corporate-hero) .cta,.cta{background:#c9232c;border:0;border-radius:2px;padding:15px 23px}
+body:has(.corporate-hero) .cta:hover,.cta:hover{background:#a91d24}
+body:has(.corporate-hero) p,body:has(.corporate-hero) figcaption{color:#cbd0d5!important}
+body:has(.corporate-hero) footer,body:has(.page-banner) footer{background:#151719;border-top:1px solid #41464c}
+.feature>div,.feature>div+div,.page-banner{background:#30353b;color:#f4f5f6}
+body:has(.page-banner) article,body:has(.page-banner) .sector,body:has(.page-banner) .related a{background:#30353b;color:#f4f5f6;border-color:#454b51}
+.intro{padding:65px 0 30px}
+@media(max-width:800px){.corporate-hero{min-height:0}header{padding:15px 4%}}
