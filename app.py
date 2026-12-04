@@ -1,4 +1,5 @@
 
+from corporate import NAV, HOME, PAGES
 import os, sqlite3, secrets, hashlib, hmac, html, urllib.parse
 from wsgiref.simple_server import make_server
 from http.cookies import SimpleCookie
@@ -36,13 +37,17 @@ def form(action,body,csrf=''): return f'<form method="post" action="{action}"><i
 def table(rows,fields):
     return '<div class="scroll"><table><tr>'+''.join('<th>'+e(f.title())+'</th>' for f in fields)+'</tr>'+''.join('<tr>'+''.join('<td>'+e(r[f])+'</td>' for f in fields)+'</tr>' for r in rows)+'</table></div>'
 def page(body):
-    return ('<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>U4M | Uniforms that care</title><link rel="stylesheet" href="/style.css"><header><a href="/"><img src="/logo.webp" alt="U4M"></a><nav><a href="/">Home</a><a href="/#industries">Industries</a><a href="/portal">My U4M</a></nav></header><main>'+body+'</main><footer>U4M · Uniforms that care</footer></html>').encode()
+    return ('<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>U4M | Uniforms that care</title><link rel="stylesheet" href="/style.css"><header><a href="/" style="text-decoration:none"><span style="color:#111;font-size:32px;font-weight:800;letter-spacing:-2px;display:block;background:transparent">U4M</span></a><nav><a href="/">Home</a>'+NAV+'</nav></header><main>'+body+'</main><footer>U4M · Uniforms that care</footer></html>').encode()
 def app(env,start):
     import time
     path=env['PATH_INFO']; method=env['REQUEST_METHOD']
     def send(body,status='200 OK',headers=[]):
         start(status,[('Content-Type','text/html; charset=utf-8'),('Cache-Control','no-store'),('X-Content-Type-Options','nosniff'),('X-Frame-Options','DENY')]+headers); return [body]
     def redirect(path='/portal',headers=[]): return send(b'', '303 See Other',[('Location',path)]+headers)
+    if path == '/hero.mp4':
+        data=(Path(__file__).parent/'gettyimages-2184232506-640_adpp.mp4').read_bytes()
+        start('200 OK',[('Content-Type','video/mp4'),('Content-Length',str(len(data))),('Cache-Control','public, max-age=3600')])
+        return [data] if method != 'HEAD' else []
     if path in ['/logo.webp','/style.css']:
         return send((Path(__file__).parent/'static'/path[1:]).read_bytes(),headers=[('Content-Type','image/webp' if path.endswith('webp') else 'text/css')])
     cookie=SimpleCookie(); cookie.load(env.get('HTTP_COOKIE','')); token=cookie['sid'].value if 'sid' in cookie else ''
@@ -84,8 +89,10 @@ def app(env,start):
                 else: return send(page('Access denied'),'403 Forbidden')
                 return redirect()
             except (ValueError,KeyError,sqlite3.IntegrityError): return send(page('<h2>Invalid or duplicate entry</h2><a href="/portal">Return</a>'),'400 Bad Request')
-        if path=='/':
-            return send(page('<section class="hero"><small>BUILT FOR PEOPLE AT WORK</small><h1>Uniforms that care.</h1><p>Workwear and uniform solutions for institutions and businesses.</p><a class="cta" href="/portal">My U4M portal →</a></section><h2 id="industries">Industries we serve</h2><div class="grid">'+''.join('<article><h3>'+x+'</h3><p>'+y+'</p></article>' for x,y in [('Industrial workwear','Practical uniforms for demanding workplaces.'),('Education','School-specific uniforms and easy reordering.'),('Healthcare','Professional clinical and support uniforms.'),('Hospitality','Uniforms for service teams.'),('Corporate','Consistent professional apparel.')])+'</div><h2>From design to delivery</h2><p>Custom manufacturing, sampling, bulk supply and ongoing uniform management.</p>'))
+        if path=='/': return send(page(HOME))
+        if path.startswith('/company/'):
+            content=PAGES.get(path.split('/')[-1])
+            return send(page(content or 'Not found'), '200 OK' if content else '404 Not Found')
         if path!='/portal': return send(page('Not found'),'404 Not Found')
         options=''.join(f'<option value="{s["id"]}">{e(s["name"])}</option>' for s in schools)
         if not u: return send(page('<h1>My U4M</h1><p>Select your institution and sign in.</p>'+form('/login','<select name="school">'+options+'<option value="0">U4M administration</option></select>'+inp('login','Student ID / login')+inp('password','Password','password'))))
