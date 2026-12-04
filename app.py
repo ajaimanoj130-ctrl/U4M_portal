@@ -44,6 +44,10 @@ def app(env,start):
     def send(body,status='200 OK',headers=[]):
         start(status,[('Content-Type','text/html; charset=utf-8'),('Cache-Control','no-store'),('X-Content-Type-Options','nosniff'),('X-Frame-Options','DENY')]+headers); return [body]
     def redirect(path='/portal',headers=[]): return send(b'', '303 See Other',[('Location',path)]+headers)
+    if path == '/hero.mp4':
+        data=(Path(__file__).parent/'gettyimages-2184232506-640_adpp.mp4').read_bytes()
+        start('200 OK',[('Content-Type','video/mp4'),('Content-Length',str(len(data))),('Cache-Control','public, max-age=3600')])
+        return [data] if method != 'HEAD' else []
     if path in ['/logo.webp','/style.css']:
         return send((Path(__file__).parent/'static'/path[1:]).read_bytes(),headers=[('Content-Type','image/webp' if path.endswith('webp') else 'text/css')])
     cookie=SimpleCookie(); cookie.load(env.get('HTTP_COOKIE','')); token=cookie['sid'].value if 'sid' in cookie else ''
