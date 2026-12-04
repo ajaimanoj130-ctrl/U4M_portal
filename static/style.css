@@ -107,3 +107,15 @@ body:has(.corporate-hero) .sector:hover,body:has(.page-banner) .sector:hover{bac
 .page-banner,.feature>div,.feature>div+div{background:#f5f5f5;color:var(--ink);border:0}
 footer,body:has(.corporate-hero) footer,body:has(.page-banner) footer{background:#f5f5f5;color:var(--ink);border-top:1px solid var(--line)}
 @media(max-width:800px){body:has(.corporate-hero) .corporate-hero{min-height:0;padding-top:40px;padding-bottom:40px}}
+
+/* Homepage only: navigation overlays the viewport-filling film. */
+body:has(.home-video) header{position:absolute;top:0;left:0;width:100%;background:transparent;border:0;color:white;z-index:20;text-shadow:0 1px 5px #000}
+body:has(.home-video) header nav,body:has(.home-video) header nav a,body:has(.home-video) header nav summary{color:white}
+body:has(.home-video) header .submenu{background:#222;color:white}
+body:has(.home-video) header img{mix-blend-mode:normal;filter:none}
+body:has(.home-video) main{padding-top:0}
+body:has(.home-video) .hero.corporate-hero.home-video{min-height:100vh;min-height:100svh;padding-top:120px;padding-bottom:40px;background:#222}
+body:has(.home-video) .home-video .home-film{z-index:0}
+body:has(.home-video) .home-video:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.48),transparent 28%);pointer-events:none;z-index:1}
+body:has(.home-video) .home-video .hero-portal,body:has(.home-video) .home-video .hero-scroll{z-index:2}
+@media(max-width:800px){body:has(.home-video) .hero.corporate-hero.home-video{padding-top:180px}}
