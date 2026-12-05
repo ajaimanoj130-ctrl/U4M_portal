@@ -120,5 +120,4 @@ body:has(.home-video) .home-video:after{content:"";position:absolute;inset:0;bac
 body:has(.home-video) .home-video .hero-portal,body:has(.home-video) .home-video .hero-scroll{z-index:2}
 @media(max-width:800px){body:has(.home-video) .hero.corporate-hero.home-video{padding-top:180px}}
 
-/* Homepage cinematic navigation */
-body:has(.home-video) header{background:linear-gradient(180deg,rgba(0,0,0,.88),rgba(0,0,0,.48) 55%,transparent);padding-bottom:24px;}body:has(.home-video) header .u4m-wordmark{color:#fff!important;text-shadow:none;}body:has(.home-video) .home-video:after{background:linear-gradient(180deg,rgba(0,0,0,.35),transparent 35%);}
+
