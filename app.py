@@ -6,7 +6,7 @@ from http.cookies import SimpleCookie
 from pathlib import Path
 DB=os.getenv("DB_PATH","u4m.sqlite3")
 def db():
-    c=sqlite3.connect(DB); c.row_factory=sqlite3.Row; return c
+    c=sqlite3.connect(DB,timeout=15); c.row_factory=sqlite3.Row; c.execute('PRAGMA foreign_keys=ON'); return c
 def hashpw(p,s=None):
     s=s or secrets.token_hex(16)
     return s+":"+hashlib.pbkdf2_hmac("sha256",p.encode(),s.encode(),200000).hex()
@@ -63,7 +63,7 @@ def app(env,start):
     import time
     path=env['PATH_INFO']; method=env['REQUEST_METHOD']
     def send(body,status='200 OK',headers=[]):
-        start(status,[('Content-Type','text/html; charset=utf-8'),('Cache-Control','no-store'),('X-Content-Type-Options','nosniff'),('X-Frame-Options','DENY')]+headers); return [body]
+        start(status,[('Content-Type','text/html; charset=utf-8'),('Cache-Control','no-store'),('X-Content-Type-Options','nosniff'),('X-Frame-Options','DENY'),('Referrer-Policy','no-referrer'),('Strict-Transport-Security','max-age=31536000'),('Permissions-Policy','camera=(), microphone=(), geolocation=()')]+headers); return [body]
     def redirect(path='/portal',headers=[]): return send(b'', '303 See Other',[('Location',path)]+headers)
     if path == '/hero.mp4':
         data=(Path(__file__).parent/'16927615_3840_2160_100fps.mp4').read_bytes()
@@ -79,7 +79,7 @@ def app(env,start):
             try:
                 length=int(env.get('CONTENT_LENGTH') or 0)
                 if length>(500000 if path=='/student-import' else 16000): raise ValueError()
-                d={k:v[0] for k,v in urllib.parse.parse_qs(env['wsgi.input'].read(length).decode()).items()}
+                d={k:v[0] for k,v in urllib.parse.parse_qs(env['wsgi.input'].read(length).decode(),keep_blank_values=True,max_num_fields=40).items()}
                 if path in ['/otp-start','/otp-check']:
                     target=int(d['school']); login=d['login'].strip(); phone=phone_number(d['phone'])
                     student=c.execute("SELECT users.id FROM users JOIN student_phones ON users.id=student_phones.user WHERE school=? AND login=? AND role='student' AND phone=?",(target,login,phone)).fetchone()
@@ -98,13 +98,22 @@ def app(env,start):
                     t=secrets.token_urlsafe(32); c.execute('INSERT INTO sessions VALUES(?,?,?,?)',(t,student['id'],secrets.token_hex(24),now+28800))
                     return redirect(headers=[('Set-Cookie',f'sid={t}; Path=/; HttpOnly; SameSite=Lax; Secure')])
                 if path=='/login':
+                    now=int(time.time()); window=now//900
+                    key='staff:'+env.get('REMOTE_ADDR','unknown')+':'+d['login'][:80]
+                    c.execute('BEGIN IMMEDIATE')
+                    limit=c.execute('SELECT * FROM otp_limits WHERE key=?',(key,)).fetchone()
+                    if limit and limit['window']==window and limit['attempts']>=8: return send(page('Too many attempts. Try again later.'),'429 Too Many Requests')
+                    c.execute('INSERT INTO otp_limits VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN window=excluded.window THEN attempts+1 ELSE 1 END,window=excluded.window',(key,window))
+                    c.commit()
                     a=c.execute('SELECT * FROM users WHERE school=? AND login=?',(int(d['school']),d['login'])).fetchone()
                     if not a or a['role']=='student' or not verify(d['password'],a['pw']): return send(page('<h2>Invalid login</h2><a href="/portal">Try again</a>'),'403 Forbidden')
                     t=secrets.token_urlsafe(32); c.execute('INSERT INTO sessions VALUES(?,?,?,?)',(t,a['id'],secrets.token_hex(24),int(time.time())+28800))
                     return redirect(headers=[('Set-Cookie',f'sid={t}; Path=/; HttpOnly; SameSite=Lax'+('' if os.getenv('LOCAL_HTTP')=='1' else '; Secure'))])
                 if not u or not hmac.compare_digest(d.get('csrf',''),u['csrf']): return send(page('Access denied'),'403 Forbidden')
                 role=u['role']; school=u['school']
-                if path=='/logout': c.execute('DELETE FROM sessions WHERE token=?',(token,))
+                if path=='/logout':
+                    c.execute('DELETE FROM sessions WHERE token=?',(token,))
+                    return redirect(headers=[('Set-Cookie','sid=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure')])
                 elif path=='/cart-remove' and role=='student':
                     c.execute('DELETE FROM cart_items WHERE user=? AND product=? AND size=?',(u['id'],int(d['product']),d['size']))
                 elif path=='/checkout' and role=='student':
@@ -176,6 +185,7 @@ def app(env,start):
                         else:
                             
                             uid=c.execute("INSERT INTO users(school,role,login,pw) VALUES(?,'student',?,?)",(target,login,hashpw(secrets.token_urlsafe(32)))).lastrowid
+                        c.execute('DELETE FROM sessions WHERE user=?',(uid,))
                         c.execute('INSERT INTO student_phones VALUES(?,?) ON CONFLICT(user) DO UPDATE SET phone=excluded.phone',(uid,phone))
                         c.execute("INSERT INTO student_profiles(user,display_name,class_name) VALUES(?,?,?) ON CONFLICT(user) DO UPDATE SET display_name=excluded.display_name,class_name=excluded.class_name",(uid,name,(row['class'] or '')[:80]))
                         for key,val in row.items():
@@ -187,6 +197,7 @@ def app(env,start):
                     target=int(d['school']) if role=='admin' else school
                     student=c.execute("SELECT id FROM users WHERE school=? AND login=? AND role='student'",(target,d['login'].strip())).fetchone()
                     if not student or not d['display_name'].strip(): raise ValueError()
+                    c.execute('DELETE FROM sessions WHERE user=?',(student['id'],))
                     c.execute('INSERT INTO student_phones VALUES(?,?) ON CONFLICT(user) DO UPDATE SET phone=excluded.phone',(student['id'],phone_number(d['phone'])))
                     c.execute("INSERT INTO student_profiles(user,display_name,class_name) VALUES(?,?,?) ON CONFLICT(user) DO UPDATE SET display_name=excluded.display_name,class_name=excluded.class_name",(student['id'],d['display_name'].strip()[:120],d.get('class_name','')[:80]))
                 elif path=='/student-size' and role in ['admin','school']:
