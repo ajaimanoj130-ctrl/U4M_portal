@@ -37,7 +37,7 @@ def form(action,body,csrf=''): return f'<form method="post" action="{action}"><i
 def table(rows,fields):
     return '<div class="scroll"><table><tr>'+''.join('<th>'+e(f.title())+'</th>' for f in fields)+'</tr>'+''.join('<tr>'+''.join('<td>'+e(r[f])+'</td>' for f in fields)+'</tr>' for r in rows)+'</table></div>'
 def page(body):
-    return ('<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>U4M | Uniforms that care</title><link rel="stylesheet" href="/style.css"><header><a href="/" style="text-decoration:none"><span style="color:#111;font-size:32px;font-weight:800;letter-spacing:-2px;display:block;background:transparent">U4M</span></a><nav><a href="/">Home</a>'+NAV+'</nav></header><main>'+body+'</main><footer>U4M · Uniforms that care</footer></html>').encode()
+    return ('<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>U4M | Uniforms that care</title><link rel="stylesheet" href="/style.css"><header><a href="/" style="text-decoration:none"><span class="u4m-wordmark" style="color:'+('#fff' if 'home-video' in body else '#111')+';font-size:32px;font-weight:800;letter-spacing:-2px;display:block;background:transparent">U4M</span></a><nav><a href="/">Home</a>'+NAV+'</nav></header><main>'+body+'</main><footer>U4M · Uniforms that care</footer></html>').encode()
 def app(env,start):
     import time
     path=env['PATH_INFO']; method=env['REQUEST_METHOD']
