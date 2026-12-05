@@ -20,6 +20,8 @@ def init():
         CREATE TABLE IF NOT EXISTS products(id INTEGER PRIMARY KEY,school INTEGER,name TEXT,price INTEGER,stock INTEGER);
         CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY,user INTEGER,school INTEGER,product INTEGER,size TEXT,qty INTEGER,total INTEGER,status TEXT DEFAULT 'Pending');
         CREATE TABLE IF NOT EXISTS tickets(id INTEGER PRIMARY KEY,user INTEGER,school INTEGER,message TEXT,status TEXT DEFAULT 'Open');
+        CREATE TABLE IF NOT EXISTS student_profiles(user INTEGER PRIMARY KEY REFERENCES users(id), display_name TEXT NOT NULL, class_name TEXT NOT NULL DEFAULT '');
+        CREATE TABLE IF NOT EXISTS student_sizes(user INTEGER NOT NULL REFERENCES users(id), product INTEGER NOT NULL REFERENCES products(id), size TEXT NOT NULL, PRIMARY KEY(user,product));
         CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user INTEGER,csrf TEXT,expires INTEGER);
         """)
         if not c.execute("SELECT 1 FROM users WHERE role='admin'").fetchone():
@@ -82,6 +84,18 @@ def app(env,start):
                     r=d['role'] if role=='admin' else 'student'
                     if r not in ['student','school'] or len(d['password'])<10 or not c.execute('SELECT 1 FROM schools WHERE id=?',(target,)).fetchone(): raise ValueError()
                     c.execute('INSERT INTO users(school,role,login,pw) VALUES(?,?,?,?)',(target,r,d['login'],hashpw(d['password'])))
+                elif path=='/student-profile' and role in ['admin','school']:
+                    target=int(d['school']) if role=='admin' else school
+                    student=c.execute("SELECT id FROM users WHERE school=? AND login=? AND role='student'",(target,d['login'].strip())).fetchone()
+                    if not student or not d['display_name'].strip(): raise ValueError()
+                    c.execute("INSERT INTO student_profiles(user,display_name,class_name) VALUES(?,?,?) ON CONFLICT(user) DO UPDATE SET display_name=excluded.display_name,class_name=excluded.class_name",(student['id'],d['display_name'].strip()[:120],d.get('class_name','')[:80]))
+                elif path=='/student-size' and role in ['admin','school']:
+                    target=int(d['school']) if role=='admin' else school
+                    student=c.execute("SELECT id FROM users WHERE school=? AND login=? AND role='student'",(target,d['login'].strip())).fetchone()
+                    product=c.execute("SELECT id FROM products WHERE school=? AND id=?",(target,int(d['product']))).fetchone()
+                    size=d['size'].strip()
+                    if not student or not product or size not in ['XS','S','M','L','XL','XXL']: raise ValueError()
+                    c.execute("INSERT INTO student_sizes(user,product,size) VALUES(?,?,?) ON CONFLICT(user,product) DO UPDATE SET size=excluded.size",(student['id'],product['id'],size))
                 elif path=='/product' and role=='admin':
                     target=int(d['school']); price=int(d['price']); stock=int(d['stock'])
                     if min(price,stock)<0 or not c.execute('SELECT 1 FROM schools WHERE id=?',(target,)).fetchone(): raise ValueError()
@@ -95,15 +109,18 @@ def app(env,start):
             return send(page(content or 'Not found'), '200 OK' if content else '404 Not Found')
         if path!='/portal': return send(page('Not found'),'404 Not Found')
         options=''.join(f'<option value="{s["id"]}">{e(s["name"])}</option>' for s in schools)
-        if not u: return send(page('<h1>My U4M</h1><p>Select your institution and sign in.</p>'+form('/login','<select name="school">'+options+'<option value="0">U4M administration</option></select>'+inp('login','Student ID / login')+inp('password','Password','password'))))
+        if not u: return send(page('<h1>My U4M</h1><p>Select your institution and sign in.</p>'+form('/login','<select name="school">'+options+'<option value="0">U4M administration</option></select>'+inp('login','GR number / Student ID / staff login')+inp('password','Private access code / password','password'))))
         csrf=u['csrf']; role=u['role']; school=u['school']
         body='<h1>'+e(role.title())+' dashboard</h1>'+form('/logout','Sign out ',csrf)
         fields=['id','product','size','qty','total','status']
         if role=='student':
             products=c.execute('SELECT * FROM products WHERE school=?',(school,)).fetchall()
+            profile=c.execute('SELECT * FROM student_profiles WHERE user=?',(u['id'],)).fetchone()
+            if profile: body+='<h2>Welcome, '+e(profile['display_name'])+'</h2><p>'+e(profile['class_name'])+'</p>'
+            saved={r['product']:r['size'] for r in c.execute('SELECT product,size FROM student_sizes WHERE user=?',(u['id'],))}
             body+='<h2>Your uniform catalogue</h2><div class="grid">'
             for x in products:
-                body+='<article><h3>'+e(x['name'])+'</h3><p>₹'+str(x['price'])+' · '+str(x['stock'])+' available</p>'+form('/order',f'<input type="hidden" name="product" value="{x["id"]}"><select name="size">'+''.join(f'<option>{s}</option>' for s in ['XS','S','M','L','XL','XXL'])+'</select>'+inp('qty','Quantity','number'),csrf)+'</article>'
+                body+='<article><h3>'+e(x['name'])+'</h3><p>₹'+str(x['price'])+' · '+str(x['stock'])+' available</p>'+form('/order',f'<input type="hidden" name="product" value="{x["id"]}"><select name="size">'+''.join('<option'+(' selected' if saved.get(x['id'])==s else '')+'>'+s+'</option>' for s in ['XS','S','M','L','XL','XXL'])+'</select>'+inp('qty','Quantity','number'),csrf)+'</article>'
             body+='</div><h2>Orders</h2>'+table(c.execute('SELECT * FROM orders WHERE user=?',(u['id'],)),fields)+'<h2>Replacement or support request</h2>'+form('/ticket','<textarea required name="message" placeholder="Describe the issue"></textarea>',csrf)+table(c.execute('SELECT * FROM tickets WHERE user=?',(u['id'],)),['id','message','status'])
         else:
             orders=c.execute('SELECT * FROM orders'+(' WHERE school=?' if role=='school' else ''),(school,) if role=='school' else ()).fetchall()
@@ -111,6 +128,9 @@ def app(env,start):
             body+='<h2>Support requests</h2>'+table(c.execute('SELECT * FROM tickets'+(' WHERE school=?' if role=='school' else ''),(school,) if role=='school' else ()),['id','school','message','status'])
             if role=='admin':
                 body+=form('/resolve',inp('id','Ticket ID','number'),csrf)+'<h2>Add institution</h2>'+form('/school',inp('name','School name'),csrf)+'<h2>Add product</h2>'+form('/product','<select name="school">'+options+'</select>'+inp('name','Product name')+inp('price','Price in INR','number')+inp('stock','Stock','number'),csrf)
+            scope='<select name="school">'+options+'</select>' if role=='admin' else ''
+            body+='<h2>Student profiles</h2>'+form('/student-profile',scope+inp('login','GR number / Student ID')+inp('display_name','Student name')+'<input name="class_name" placeholder="Class / division">',csrf)
+            body+='<h2>Saved uniform sizes</h2>'+table(c.execute('SELECT id,school,name FROM products'+(' WHERE school=?' if role=='school' else ''),(school,) if role=='school' else ()),['id','school','name'])+form('/student-size',scope+inp('login','GR number / Student ID')+inp('product','Product ID','number')+'<select name="size">'+''.join('<option>'+s+'</option>' for s in ['XS','S','M','L','XL','XXL'])+'</select>',csrf)
             body+='<h2>Create account</h2>'+form('/user',('<select name="school">'+options+'</select><select name="role"><option>student</option><option>school</option></select>' if role=='admin' else '')+inp('login','Login ID')+inp('password','Password (10+ characters)','password'),csrf)
         return send(page(body))
 init()
