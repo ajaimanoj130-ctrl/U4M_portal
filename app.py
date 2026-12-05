@@ -121,6 +121,17 @@ def app(env,start):
                     c.execute('INSERT INTO cart_items VALUES(?,?,?,?) ON CONFLICT(user,product,size) DO UPDATE SET qty=excluded.qty',(u['id'],prod['id'],size,qty))
                 elif path=='/ticket' and role=='student': c.execute('INSERT INTO tickets(user,school,message) VALUES(?,?,?)',(u['id'],school,d['message'][:1000]))
                 elif path=='/confirm' and role=='school': c.execute("UPDATE orders SET status='Confirmed' WHERE id=? AND school=? AND status='Pending'",(int(d['id']),school))
+                elif path=='/admin-status' and role=='admin':
+                    oid=int(d['id']); new=d['status']
+                    order=c.execute('SELECT * FROM orders WHERE id=?',(oid,)).fetchone()
+                    transitions={'Pending':['Confirmed','Cancelled'],'Confirmed':['In production'],'In production':['Ready'],'Ready':['Dispatched'],'Dispatched':['Delivered']}
+                    if not order or new not in transitions.get(order['status'],[]): raise ValueError()
+                    if new=='Cancelled': c.execute('UPDATE products SET stock=stock+? WHERE id=?',(order['qty'],order['product']))
+                    c.execute('UPDATE orders SET status=? WHERE id=?',(new,oid))
+                elif path=='/product-edit' and role=='admin':
+                    pid=int(d['product']); price=int(d['price']); stock=int(d['stock'])
+                    if min(price,stock)<0 or not d['name'].strip(): raise ValueError()
+                    if not c.execute('UPDATE products SET name=?,price=?,stock=? WHERE id=?',(d['name'].strip()[:120],price,stock,pid)).rowcount: raise ValueError()
                 elif path=='/deliver' and role=='admin': c.execute("UPDATE orders SET status='Delivered' WHERE id=? AND status='Confirmed'",(int(d['id']),))
                 elif path=='/resolve' and role=='admin': c.execute("UPDATE tickets SET status='Resolved' WHERE id=?",(int(d['id']),))
                 elif path=='/school' and role=='admin': c.execute('INSERT INTO schools(name) VALUES(?)',(d['name'],))
@@ -188,6 +199,14 @@ def app(env,start):
         if not u: return send(page('<h1>myU4M</h1><h2>Student sign in</h2>'+form('/otp-start','<select name="school">'+options+'</select>'+inp('login','GR number / Student ID')+inp('phone','Registered parent / guardian phone','tel'))+'<h2>Staff sign in</h2>'+form('/login','<select name="school">'+options+'<option value="0">U4M administration</option></select>'+inp('login','Staff login')+inp('password','Password','password'))))
         csrf=u['csrf']; role=u['role']; school=u['school']
         body='<h1>'+e(role.title())+' dashboard</h1>'+form('/logout','Sign out ',csrf)
+        if role=='admin':
+            body='<h1>U4M administration</h1>'+form('/logout','Sign out',csrf)
+            metrics=[('Institutions',c.execute('SELECT COUNT(*) FROM schools').fetchone()[0]),('Students',c.execute("SELECT COUNT(*) FROM users WHERE role='student'").fetchone()[0]),('Open order lines',c.execute("SELECT COUNT(*) FROM orders WHERE status NOT IN ('Delivered','Cancelled')").fetchone()[0]),('Pending order value (INR)',c.execute("SELECT COALESCE(SUM(total),0) FROM orders WHERE status='Pending'").fetchone()[0]),('Confirmed and later order value (INR)',c.execute("SELECT COALESCE(SUM(total),0) FROM orders WHERE status NOT IN ('Pending','Cancelled')").fetchone()[0]),('Open support tickets',c.execute("SELECT COUNT(*) FROM tickets WHERE status='Open'").fetchone()[0])]
+            body+='<div class="grid">'+''.join('<article><h3>'+e(label)+'</h3><p>'+e(value)+'</p></article>' for label,value in metrics)+'</div><p>Order values are not verified online payment receipts.</p>'
+            body+='<h2>Institutions</h2>'+table(c.execute("SELECT schools.id,schools.name,(SELECT COUNT(*) FROM users WHERE school=schools.id AND role='student') AS students,(SELECT COUNT(*) FROM orders WHERE school=schools.id) AS order_lines FROM schools ORDER BY name"),['id','name','students','order_lines'])
+            body+='<h2>Inventory and pricing</h2>'+table(c.execute('SELECT products.id,schools.name AS institution,products.name,price,stock FROM products JOIN schools ON schools.id=products.school ORDER BY schools.name,products.name'),['id','institution','name','price','stock'])
+            body+=form('/product-edit',inp('product','Product ID','number')+inp('name','Product name')+inp('price','New price in INR','number')+inp('stock','Current available stock','number'),csrf)
+            body+='<h2>Order fulfilment</h2>'+form('/admin-status',inp('id','Order ID','number')+'<select name="status">'+''.join('<option>'+x+'</option>' for x in ['Confirmed','In production','Ready','Dispatched','Delivered','Cancelled'])+'</select>',csrf)
         fields=['id','product','size','qty','total','status']
         if role=='student':
             products=c.execute('SELECT * FROM products WHERE school=?',(school,)).fetchall()
@@ -208,14 +227,14 @@ def app(env,start):
             body+='<h2>Orders</h2>'+table(c.execute('SELECT * FROM orders WHERE user=?',(u['id'],)),fields)+'<h2>Replacement or support request</h2>'+form('/ticket','<textarea required name="message" placeholder="Describe the issue"></textarea>',csrf)+table(c.execute('SELECT * FROM tickets WHERE user=?',(u['id'],)),['id','message','status'])
         else:
             orders=c.execute('SELECT * FROM orders'+(' WHERE school=?' if role=='school' else ''),(school,) if role=='school' else ()).fetchall()
-            body+='<h2>Orders</h2>'+table(orders,['school','user']+fields)+form('/confirm' if role=='school' else '/deliver',inp('id','Order ID','number')+('Confirm collected payment' if role=='school' else 'Mark delivered'),csrf)
+            body+='<h2>Orders</h2>'+table(orders,['school','user']+fields)+form('/confirm' if role=='school' else '/deliver',inp('id','Order ID','number')+('Confirm collected payment' if role=='school' else 'Mark delivered (legacy confirmed orders)'),csrf)
             body+='<h2>Support requests</h2>'+table(c.execute('SELECT * FROM tickets'+(' WHERE school=?' if role=='school' else ''),(school,) if role=='school' else ()),['id','school','message','status'])
             if role=='admin':
                 body+=form('/resolve',inp('id','Ticket ID','number'),csrf)+'<h2>Add institution</h2>'+form('/school',inp('name','School name'),csrf)+'<h2>Add product</h2>'+form('/product','<select name="school">'+options+'</select>'+inp('name','Product name')+inp('price','Price in INR','number')+inp('stock','Stock','number'),csrf)
             scope='<select name="school">'+options+'</select>' if role=='admin' else ''
             students=c.execute("SELECT users.school,users.login,COALESCE(student_profiles.display_name,'') AS name,COALESCE(student_profiles.class_name,'') AS class FROM users LEFT JOIN student_profiles ON users.id=student_profiles.user WHERE users.role='student'"+(' AND users.school=?' if role=='school' else '')+' ORDER BY users.school,users.login',(school,) if role=='school' else ()).fetchall()
             body+='<h2>Student directory</h2>'+table(students,['school','login','name','class'])
-            body+='<h2>Bulk student import</h2><p>Export your Excel sheet as CSV and paste its contents below. Required headers: gr_number,name,class,phone. Optional size columns use size_PRODUCTID (for example size_12). Use the registered parent or guardian mobile number. Maximum 500 rows per import.</p>'+form('/student-import',scope+'<textarea required name="csv" rows="8" placeholder="gr_number,name,class,access_code"></textarea>',csrf)
+            body+='<h2>Bulk student import</h2><p>Export your Excel sheet as CSV and paste its contents below. Required headers: gr_number,name,class,phone. Optional size columns use size_PRODUCTID (for example size_12). Use the registered parent or guardian mobile number. Maximum 500 rows per import.</p>'+form('/student-import',scope+'<textarea required name="csv" rows="8" placeholder="gr_number,name,class,phone"></textarea>',csrf)
             body+='<h2>Student profiles</h2>'+form('/student-profile',scope+inp('login','GR number / Student ID')+inp('display_name','Student name')+inp('phone','Registered guardian phone','tel')+'<input name="class_name" placeholder="Class / division">',csrf)
             body+='<h2>Saved uniform sizes</h2>'+table(c.execute('SELECT id,school,name FROM products'+(' WHERE school=?' if role=='school' else ''),(school,) if role=='school' else ()),['id','school','name'])+form('/student-size',scope+inp('login','GR number / Student ID')+inp('product','Product ID','number')+'<select name="size">'+''.join('<option>'+s+'</option>' for s in ['XS','S','M','L','XL','XXL'])+'</select>',csrf)
             body+='<h2>Create account</h2>'+form('/user',('<select name="school">'+options+'</select><select name="role"><option>student</option><option>school</option></select>' if role=='admin' else '')+inp('login','Login ID')+inp('password','Password (10+ characters)','password'),csrf)
