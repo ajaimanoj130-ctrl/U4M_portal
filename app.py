@@ -21,6 +21,8 @@ def init():
         CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY,user INTEGER,school INTEGER,product INTEGER,size TEXT,qty INTEGER,total INTEGER,status TEXT DEFAULT 'Pending');
         CREATE TABLE IF NOT EXISTS tickets(id INTEGER PRIMARY KEY,user INTEGER,school INTEGER,message TEXT,status TEXT DEFAULT 'Open');
         CREATE TABLE IF NOT EXISTS student_profiles(user INTEGER PRIMARY KEY REFERENCES users(id), display_name TEXT NOT NULL, class_name TEXT NOT NULL DEFAULT '');
+        CREATE TABLE IF NOT EXISTS shipment_details(order_id INTEGER PRIMARY KEY, carrier TEXT NOT NULL, tracking TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS payment_receipts(order_id INTEGER PRIMARY KEY, reference TEXT UNIQUE NOT NULL, amount INTEGER NOT NULL, recorded_by INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS cart_items(user INTEGER NOT NULL, product INTEGER NOT NULL, size TEXT NOT NULL, qty INTEGER NOT NULL, PRIMARY KEY(user,product,size));
         CREATE TABLE IF NOT EXISTS student_phones(user INTEGER PRIMARY KEY REFERENCES users(id), phone TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS otp_limits(key TEXT PRIMARY KEY, window INTEGER NOT NULL, attempts INTEGER NOT NULL);
@@ -121,11 +123,24 @@ def app(env,start):
                     c.execute('INSERT INTO cart_items VALUES(?,?,?,?) ON CONFLICT(user,product,size) DO UPDATE SET qty=excluded.qty',(u['id'],prod['id'],size,qty))
                 elif path=='/ticket' and role=='student': c.execute('INSERT INTO tickets(user,school,message) VALUES(?,?,?)',(u['id'],school,d['message'][:1000]))
                 elif path=='/confirm' and role=='school': c.execute("UPDATE orders SET status='Confirmed' WHERE id=? AND school=? AND status='Pending'",(int(d['id']),school))
+                elif path=='/record-payment' and role=='admin':
+                    oid=int(d['id']); amount=int(d['amount']); reference=d['reference'].strip()
+                    order=c.execute("SELECT * FROM orders WHERE id=? AND status='Pending'",(oid,)).fetchone()
+                    if not order or amount!=order['total'] or not reference or len(reference)>120: raise ValueError()
+                    c.execute('INSERT INTO payment_receipts VALUES(?,?,?,?)',(oid,reference,amount,u['id']))
+                    c.execute("UPDATE orders SET status='Confirmed' WHERE id=?",(oid,))
+                elif path=='/shipment' and role=='admin':
+                    oid=int(d['id']); carrier=d['carrier'].strip(); tracking=d['tracking'].strip()
+                    order=c.execute("SELECT * FROM orders WHERE id=? AND status IN ('Ready','Dispatched')",(oid,)).fetchone()
+                    if not order or not carrier or not tracking or len(carrier)>100 or len(tracking)>120: raise ValueError()
+                    c.execute('INSERT INTO shipment_details VALUES(?,?,?) ON CONFLICT(order_id) DO UPDATE SET carrier=excluded.carrier,tracking=excluded.tracking',(oid,carrier,tracking))
+                    c.execute("UPDATE orders SET status='Dispatched' WHERE id=?",(oid,))
                 elif path=='/admin-status' and role=='admin':
                     oid=int(d['id']); new=d['status']
                     order=c.execute('SELECT * FROM orders WHERE id=?',(oid,)).fetchone()
                     transitions={'Pending':['Confirmed','Cancelled'],'Confirmed':['In production'],'In production':['Ready'],'Ready':['Dispatched'],'Dispatched':['Delivered']}
                     if not order or new not in transitions.get(order['status'],[]): raise ValueError()
+                    if new=='Dispatched' and not c.execute('SELECT 1 FROM shipment_details WHERE order_id=?',(oid,)).fetchone(): raise ValueError()
                     if new=='Cancelled': c.execute('UPDATE products SET stock=stock+? WHERE id=?',(order['qty'],order['product']))
                     c.execute('UPDATE orders SET status=? WHERE id=?',(new,oid))
                 elif path=='/product-edit' and role=='admin':
@@ -206,6 +221,9 @@ def app(env,start):
             body+='<h2>Institutions</h2>'+table(c.execute("SELECT schools.id,schools.name,(SELECT COUNT(*) FROM users WHERE school=schools.id AND role='student') AS students,(SELECT COUNT(*) FROM orders WHERE school=schools.id) AS order_lines FROM schools ORDER BY name"),['id','name','students','order_lines'])
             body+='<h2>Inventory and pricing</h2>'+table(c.execute('SELECT products.id,schools.name AS institution,products.name,price,stock FROM products JOIN schools ON schools.id=products.school ORDER BY schools.name,products.name'),['id','institution','name','price','stock'])
             body+=form('/product-edit',inp('product','Product ID','number')+inp('name','Product name')+inp('price','New price in INR','number')+inp('stock','Current available stock','number'),csrf)
+            body+='<h2>Payment reconciliation</h2><p>Record only payments independently confirmed in your bank or payment provider account. Online gateway not connected.</p>'+form('/record-payment',inp('id','Order ID','number')+inp('amount','Received amount in INR','number')+inp('reference','Unique bank / payment reference'),csrf)
+            body+=table(c.execute('SELECT order_id,reference,amount FROM payment_receipts ORDER BY order_id DESC'),['order_id','reference','amount'])
+            body+='<h2>Shipment tracking</h2>'+form('/shipment',inp('id','Order ID','number')+inp('carrier','Courier name')+inp('tracking','Tracking number'),csrf)+table(c.execute('SELECT * FROM shipment_details ORDER BY order_id DESC'),['order_id','carrier','tracking'])
             body+='<h2>Order fulfilment</h2>'+form('/admin-status',inp('id','Order ID','number')+'<select name="status">'+''.join('<option>'+x+'</option>' for x in ['Confirmed','In production','Ready','Dispatched','Delivered','Cancelled'])+'</select>',csrf)
         fields=['id','product','size','qty','total','status']
         if role=='student':
@@ -224,6 +242,7 @@ def app(env,start):
                 body+='<p>'+e(item['name'])+' · '+e(item['size'])+' · '+e(item['qty'])+' × ₹'+e(item['price'])+'</p>'+form('/cart-remove','<input type="hidden" name="product" value="'+e(item['product'])+'"><input type="hidden" name="size" value="'+e(item['size'])+'">Remove item',csrf)
             if cart: body+='<h3>Total: ₹'+e(total)+'</h3>'+form('/checkout','Place order — payment pending',csrf)
             else: body+='<p>Your cart is empty.</p>'
+            body+='<h2>Delivery tracking</h2>'+table(c.execute('SELECT shipment_details.order_id,carrier,tracking,orders.status FROM shipment_details JOIN orders ON orders.id=shipment_details.order_id WHERE orders.user=?',(u['id'],)),['order_id','carrier','tracking','status'])
             body+='<h2>Orders</h2>'+table(c.execute('SELECT * FROM orders WHERE user=?',(u['id'],)),fields)+'<h2>Replacement or support request</h2>'+form('/ticket','<textarea required name="message" placeholder="Describe the issue"></textarea>',csrf)+table(c.execute('SELECT * FROM tickets WHERE user=?',(u['id'],)),['id','message','status'])
         else:
             orders=c.execute('SELECT * FROM orders'+(' WHERE school=?' if role=='school' else ''),(school,) if role=='school' else ()).fetchall()
