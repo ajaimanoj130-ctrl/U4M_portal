@@ -21,6 +21,7 @@ def init():
         CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY,user INTEGER,school INTEGER,product INTEGER,size TEXT,qty INTEGER,total INTEGER,status TEXT DEFAULT 'Pending');
         CREATE TABLE IF NOT EXISTS tickets(id INTEGER PRIMARY KEY,user INTEGER,school INTEGER,message TEXT,status TEXT DEFAULT 'Open');
         CREATE TABLE IF NOT EXISTS student_profiles(user INTEGER PRIMARY KEY REFERENCES users(id), display_name TEXT NOT NULL, class_name TEXT NOT NULL DEFAULT '');
+        CREATE TABLE IF NOT EXISTS cart_items(user INTEGER NOT NULL, product INTEGER NOT NULL, size TEXT NOT NULL, qty INTEGER NOT NULL, PRIMARY KEY(user,product,size));
         CREATE TABLE IF NOT EXISTS student_phones(user INTEGER PRIMARY KEY REFERENCES users(id), phone TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS otp_limits(key TEXT PRIMARY KEY, window INTEGER NOT NULL, attempts INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS student_sizes(user INTEGER NOT NULL REFERENCES users(id), product INTEGER NOT NULL REFERENCES products(id), size TEXT NOT NULL, PRIMARY KEY(user,product));
@@ -102,11 +103,22 @@ def app(env,start):
                 if not u or not hmac.compare_digest(d.get('csrf',''),u['csrf']): return send(page('Access denied'),'403 Forbidden')
                 role=u['role']; school=u['school']
                 if path=='/logout': c.execute('DELETE FROM sessions WHERE token=?',(token,))
+                elif path=='/cart-remove' and role=='student':
+                    c.execute('DELETE FROM cart_items WHERE user=? AND product=? AND size=?',(u['id'],int(d['product']),d['size']))
+                elif path=='/checkout' and role=='student':
+                    c.execute('BEGIN IMMEDIATE')
+                    items=c.execute('SELECT cart_items.*,products.price,products.stock,products.school FROM cart_items JOIN products ON products.id=cart_items.product WHERE cart_items.user=?',(u['id'],)).fetchall()
+                    if not items: raise ValueError()
+                    for item in items:
+                        if item['school']!=school or item['qty']<1: raise ValueError()
+                        changed=c.execute('UPDATE products SET stock=stock-? WHERE id=? AND school=? AND stock>=?',(item['qty'],item['product'],school,item['qty'])).rowcount
+                        if changed!=1: raise ValueError()
+                        c.execute('INSERT INTO orders(user,school,product,size,qty,total) VALUES(?,?,?,?,?,?)',(u['id'],school,item['product'],item['size'],item['qty'],item['qty']*item['price']))
+                    c.execute('DELETE FROM cart_items WHERE user=?',(u['id'],))
                 elif path=='/order' and role=='student':
                     qty=int(d['qty']); size=d['size']; prod=c.execute('SELECT * FROM products WHERE id=? AND school=?',(int(d['product']),school)).fetchone()
                     if not prod or qty<1 or qty>prod['stock'] or size not in ['XS','S','M','L','XL','XXL']: raise ValueError()
-                    c.execute('UPDATE products SET stock=stock-? WHERE id=?',(qty,prod['id']))
-                    c.execute('INSERT INTO orders(user,school,product,size,qty,total) VALUES(?,?,?,?,?,?)',(u['id'],school,prod['id'],size,qty,qty*prod['price']))
+                    c.execute('INSERT INTO cart_items VALUES(?,?,?,?) ON CONFLICT(user,product,size) DO UPDATE SET qty=excluded.qty',(u['id'],prod['id'],size,qty))
                 elif path=='/ticket' and role=='student': c.execute('INSERT INTO tickets(user,school,message) VALUES(?,?,?)',(u['id'],school,d['message'][:1000]))
                 elif path=='/confirm' and role=='school': c.execute("UPDATE orders SET status='Confirmed' WHERE id=? AND school=? AND status='Pending'",(int(d['id']),school))
                 elif path=='/deliver' and role=='admin': c.execute("UPDATE orders SET status='Delivered' WHERE id=? AND status='Confirmed'",(int(d['id']),))
@@ -184,8 +196,16 @@ def app(env,start):
             saved={r['product']:r['size'] for r in c.execute('SELECT product,size FROM student_sizes WHERE user=?',(u['id'],))}
             body+='<h2>Your uniform catalogue</h2><div class="grid">'
             for x in products:
-                body+='<article><h3>'+e(x['name'])+'</h3><p>₹'+str(x['price'])+' · '+str(x['stock'])+' available</p>'+form('/order',f'<input type="hidden" name="product" value="{x["id"]}"><select name="size">'+''.join('<option'+(' selected' if saved.get(x['id'])==s else '')+'>'+s+'</option>' for s in ['XS','S','M','L','XL','XXL'])+'</select>'+inp('qty','Quantity','number'),csrf)+'</article>'
-            body+='</div><h2>Orders</h2>'+table(c.execute('SELECT * FROM orders WHERE user=?',(u['id'],)),fields)+'<h2>Replacement or support request</h2>'+form('/ticket','<textarea required name="message" placeholder="Describe the issue"></textarea>',csrf)+table(c.execute('SELECT * FROM tickets WHERE user=?',(u['id'],)),['id','message','status'])
+                body+='<article><h3>'+e(x['name'])+'</h3><p>₹'+str(x['price'])+' · '+str(x['stock'])+' available</p>'+form('/order',f'<input type="hidden" name="product" value="{x["id"]}"><select name="size">'+''.join('<option'+(' selected' if saved.get(x['id'])==s else '')+'>'+s+'</option>' for s in ['XS','S','M','L','XL','XXL'])+'</select>'+inp('qty','Quantity','number'),csrf).replace('<button>Submit</button>','<button>Add to cart</button>')+'</article>'
+            body+='</div><h2>Your shopping cart</h2><p>Combine individual garments into a complete uniform set. Quantities can be changed by adding the same item and size again.</p>'
+            cart=c.execute('SELECT cart_items.*,products.name,products.price FROM cart_items JOIN products ON products.id=cart_items.product WHERE cart_items.user=? AND products.school=?',(u['id'],school)).fetchall()
+            total=0
+            for item in cart:
+                total+=item['qty']*item['price']
+                body+='<p>'+e(item['name'])+' · '+e(item['size'])+' · '+e(item['qty'])+' × ₹'+e(item['price'])+'</p>'+form('/cart-remove','<input type="hidden" name="product" value="'+e(item['product'])+'"><input type="hidden" name="size" value="'+e(item['size'])+'">Remove item',csrf)
+            if cart: body+='<h3>Total: ₹'+e(total)+'</h3>'+form('/checkout','Place order — payment pending',csrf)
+            else: body+='<p>Your cart is empty.</p>'
+            body+='<h2>Orders</h2>'+table(c.execute('SELECT * FROM orders WHERE user=?',(u['id'],)),fields)+'<h2>Replacement or support request</h2>'+form('/ticket','<textarea required name="message" placeholder="Describe the issue"></textarea>',csrf)+table(c.execute('SELECT * FROM tickets WHERE user=?',(u['id'],)),['id','message','status'])
         else:
             orders=c.execute('SELECT * FROM orders'+(' WHERE school=?' if role=='school' else ''),(school,) if role=='school' else ()).fetchall()
             body+='<h2>Orders</h2>'+table(orders,['school','user']+fields)+form('/confirm' if role=='school' else '/deliver',inp('id','Order ID','number')+('Confirm collected payment' if role=='school' else 'Mark delivered'),csrf)
