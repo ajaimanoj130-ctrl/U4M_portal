@@ -112,7 +112,7 @@ footer,body:has(.corporate-hero) footer,body:has(.page-banner) footer{background
 body:has(.home-video) header{position:absolute;top:0;left:0;width:100%;background:transparent;border:0;color:white;z-index:20;text-shadow:0 1px 5px #000}
 body:has(.home-video) header nav,body:has(.home-video) header nav a,body:has(.home-video) header nav summary{color:white}
 body:has(.home-video) header .submenu{background:#222;color:white}
-body:has(.home-video) header img{mix-blend-mode:normal;filter:drop-shadow(0 0 2px rgba(255,255,255,.95)) drop-shadow(0 0 7px rgba(255,255,255,.85)) drop-shadow(0 0 13px rgba(255,255,255,.45));}
+body:has(.home-video) header img{mix-blend-mode:normal;filter:brightness(0) invert(1);}
 body:has(.home-video) main{padding-top:0}
 body:has(.home-video) .hero.corporate-hero.home-video{min-height:100vh;min-height:100svh;padding-top:120px;padding-bottom:40px;background:#222}
 body:has(.home-video) .home-video .home-film{z-index:0}
