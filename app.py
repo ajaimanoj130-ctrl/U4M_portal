@@ -1,6 +1,6 @@
 
 from corporate import NAV, HOME, PAGES
-import os, sqlite3, secrets, hashlib, hmac, html, urllib.parse
+import os, sqlite3, secrets, hashlib, hmac, html, urllib.parse, csv, io
 from wsgiref.simple_server import make_server
 from http.cookies import SimpleCookie
 from pathlib import Path
@@ -59,7 +59,7 @@ def app(env,start):
         if method=='POST':
             try:
                 length=int(env.get('CONTENT_LENGTH') or 0)
-                if length>16000: raise ValueError()
+                if length>(500000 if path=='/student-import' else 16000): raise ValueError()
                 d={k:v[0] for k,v in urllib.parse.parse_qs(env['wsgi.input'].read(length).decode()).items()}
                 if path=='/login':
                     a=c.execute('SELECT * FROM users WHERE school=? AND login=?',(int(d['school']),d['login'])).fetchone()
@@ -84,6 +84,33 @@ def app(env,start):
                     r=d['role'] if role=='admin' else 'student'
                     if r not in ['student','school'] or len(d['password'])<10 or not c.execute('SELECT 1 FROM schools WHERE id=?',(target,)).fetchone(): raise ValueError()
                     c.execute('INSERT INTO users(school,role,login,pw) VALUES(?,?,?,?)',(target,r,d['login'],hashpw(d['password'])))
+                elif path=='/student-import' and role in ['admin','school']:
+                    target=int(d['school']) if role=='admin' else school
+                    if not c.execute('SELECT 1 FROM schools WHERE id=?',(target,)).fetchone(): raise ValueError()
+                    reader=csv.DictReader(io.StringIO(d['csv'].lstrip('\ufeff')))
+                    if not {'gr_number','name','class','access_code'}.issubset(reader.fieldnames or []): raise ValueError()
+                    rows=list(reader)
+                    if not rows or len(rows)>500: raise ValueError()
+                    seen=set()
+                    for row in rows:
+                        login=(row['gr_number'] or '').strip()
+                        name=(row['name'] or '').strip()
+                        code=row['access_code'] or ''
+                        if not login or len(login)>80 or not name or len(name)>120 or login in seen: raise ValueError()
+                        seen.add(login)
+                        existing=c.execute('SELECT id,role FROM users WHERE school=? AND login=?',(target,login)).fetchone()
+                        if existing:
+                            if existing['role']!='student' or code: raise ValueError()
+                            uid=existing['id']
+                        else:
+                            if len(code)<12 or len(code)>128: raise ValueError()
+                            uid=c.execute("INSERT INTO users(school,role,login,pw) VALUES(?,'student',?,?)",(target,login,hashpw(code))).lastrowid
+                        c.execute("INSERT INTO student_profiles(user,display_name,class_name) VALUES(?,?,?) ON CONFLICT(user) DO UPDATE SET display_name=excluded.display_name,class_name=excluded.class_name",(uid,name,(row['class'] or '')[:80]))
+                        for key,val in row.items():
+                            if key and key.startswith('size_') and val and val.strip():
+                                pid=int(key[5:]); size=val.strip()
+                                if size not in ['XS','S','M','L','XL','XXL'] or not c.execute('SELECT 1 FROM products WHERE id=? AND school=?',(pid,target)).fetchone(): raise ValueError()
+                                c.execute("INSERT INTO student_sizes(user,product,size) VALUES(?,?,?) ON CONFLICT(user,product) DO UPDATE SET size=excluded.size",(uid,pid,size))
                 elif path=='/student-profile' and role in ['admin','school']:
                     target=int(d['school']) if role=='admin' else school
                     student=c.execute("SELECT id FROM users WHERE school=? AND login=? AND role='student'",(target,d['login'].strip())).fetchone()
@@ -102,7 +129,9 @@ def app(env,start):
                     c.execute('INSERT INTO products(school,name,price,stock) VALUES(?,?,?,?)',(target,d['name'],price,stock))
                 else: return send(page('Access denied'),'403 Forbidden')
                 return redirect()
-            except (ValueError,KeyError,sqlite3.IntegrityError): return send(page('<h2>Invalid or duplicate entry</h2><a href="/portal">Return</a>'),'400 Bad Request')
+            except (ValueError,KeyError,TypeError,csv.Error,sqlite3.IntegrityError):
+                c.rollback()
+                return send(page('<h2>Invalid or duplicate entry</h2><a href="/portal">Return</a>'),'400 Bad Request')
         if path=='/': return send(page(HOME))
         if path.startswith('/company/'):
             content=PAGES.get(path.split('/')[-1])
@@ -129,6 +158,9 @@ def app(env,start):
             if role=='admin':
                 body+=form('/resolve',inp('id','Ticket ID','number'),csrf)+'<h2>Add institution</h2>'+form('/school',inp('name','School name'),csrf)+'<h2>Add product</h2>'+form('/product','<select name="school">'+options+'</select>'+inp('name','Product name')+inp('price','Price in INR','number')+inp('stock','Stock','number'),csrf)
             scope='<select name="school">'+options+'</select>' if role=='admin' else ''
+            students=c.execute("SELECT users.school,users.login,COALESCE(student_profiles.display_name,'') AS name,COALESCE(student_profiles.class_name,'') AS class FROM users LEFT JOIN student_profiles ON users.id=student_profiles.user WHERE users.role='student'"+(' AND users.school=?' if role=='school' else '')+' ORDER BY users.school,users.login',(school,) if role=='school' else ()).fetchall()
+            body+='<h2>Student directory</h2>'+table(students,['school','login','name','class'])
+            body+='<h2>Bulk student import</h2><p>Export your Excel sheet as CSV and paste its contents below. Required headers: gr_number,name,class,access_code. Optional size columns use size_PRODUCTID (for example size_12). New students need unique private access codes of at least 12 characters. Leave access_code blank for existing students. Maximum 500 rows per import.</p>'+form('/student-import',scope+'<textarea required name="csv" rows="8" placeholder="gr_number,name,class,access_code"></textarea>',csrf)
             body+='<h2>Student profiles</h2>'+form('/student-profile',scope+inp('login','GR number / Student ID')+inp('display_name','Student name')+'<input name="class_name" placeholder="Class / division">',csrf)
             body+='<h2>Saved uniform sizes</h2>'+table(c.execute('SELECT id,school,name FROM products'+(' WHERE school=?' if role=='school' else ''),(school,) if role=='school' else ()),['id','school','name'])+form('/student-size',scope+inp('login','GR number / Student ID')+inp('product','Product ID','number')+'<select name="size">'+''.join('<option>'+s+'</option>' for s in ['XS','S','M','L','XL','XXL'])+'</select>',csrf)
             body+='<h2>Create account</h2>'+form('/user',('<select name="school">'+options+'</select><select name="role"><option>student</option><option>school</option></select>' if role=='admin' else '')+inp('login','Login ID')+inp('password','Password (10+ characters)','password'),csrf)
