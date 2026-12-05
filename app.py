@@ -45,7 +45,7 @@ def app(env,start):
         start(status,[('Content-Type','text/html; charset=utf-8'),('Cache-Control','no-store'),('X-Content-Type-Options','nosniff'),('X-Frame-Options','DENY')]+headers); return [body]
     def redirect(path='/portal',headers=[]): return send(b'', '303 See Other',[('Location',path)]+headers)
     if path == '/hero.mp4':
-        data=(Path(__file__).parent/'gettyimages-2184232506-640_adpp.mp4').read_bytes()
+        data=(Path(__file__).parent/'16927615_3840_2160_100fps.mp4').read_bytes()
         start('200 OK',[('Content-Type','video/mp4'),('Content-Length',str(len(data))),('Cache-Control','public, max-age=3600')])
         return [data] if method != 'HEAD' else []
     if path in ['/logo.webp','/style.css']:
