@@ -1,6 +1,6 @@
 
 from corporate import NAV, HOME, PAGES
-import os, sqlite3, secrets, hashlib, hmac, html, urllib.parse, csv, io
+import os, sqlite3, secrets, hashlib, hmac, html, urllib.parse, csv, io, re, urllib.request, base64, json
 from wsgiref.simple_server import make_server
 from http.cookies import SimpleCookie
 from pathlib import Path
@@ -21,6 +21,8 @@ def init():
         CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY,user INTEGER,school INTEGER,product INTEGER,size TEXT,qty INTEGER,total INTEGER,status TEXT DEFAULT 'Pending');
         CREATE TABLE IF NOT EXISTS tickets(id INTEGER PRIMARY KEY,user INTEGER,school INTEGER,message TEXT,status TEXT DEFAULT 'Open');
         CREATE TABLE IF NOT EXISTS student_profiles(user INTEGER PRIMARY KEY REFERENCES users(id), display_name TEXT NOT NULL, class_name TEXT NOT NULL DEFAULT '');
+        CREATE TABLE IF NOT EXISTS student_phones(user INTEGER PRIMARY KEY REFERENCES users(id), phone TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS otp_limits(key TEXT PRIMARY KEY, window INTEGER NOT NULL, attempts INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS student_sizes(user INTEGER NOT NULL REFERENCES users(id), product INTEGER NOT NULL REFERENCES products(id), size TEXT NOT NULL, PRIMARY KEY(user,product));
         CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user INTEGER,csrf TEXT,expires INTEGER);
         """)
@@ -33,6 +35,20 @@ def init():
                 c.execute("INSERT OR IGNORE INTO users(school,role,login,pw) VALUES(1,?,?,?)",(role,login,hashpw(pw)))
             if not c.execute("SELECT 1 FROM products WHERE school=1").fetchone():
                 c.execute("INSERT INTO products(school,name,price,stock) VALUES(1,'School shirt',450,100),(1,'School trousers',550,100)")
+def phone_number(value):
+    p=re.sub(r'[\s()-]','',value)
+    if re.fullmatch(r'[6-9][0-9]{9}',p): p='+91'+p
+    if not re.fullmatch(r'\+[1-9][0-9]{7,14}',p): raise ValueError()
+    return p
+def otp_call(phone,code=None):
+    sid=os.getenv('TWILIO_ACCOUNT_SID'); token=os.getenv('TWILIO_AUTH_TOKEN'); service=os.getenv('TWILIO_VERIFY_SERVICE_SID')
+    if not all((sid,token,service)): return False
+    endpoint='VerificationCheck' if code is not None else 'Verifications'
+    data={'To':phone,**({'Code':code} if code is not None else {'Channel':'sms'})}
+    req=urllib.request.Request('https://verify.twilio.com/v2/Services/'+service+'/'+endpoint,data=urllib.parse.urlencode(data).encode(),headers={'Authorization':'Basic '+base64.b64encode((sid+':'+token).encode()).decode()})
+    try:
+        with urllib.request.urlopen(req,timeout=10) as res: return json.load(res).get('status')==('approved' if code is not None else 'pending')
+    except (OSError,ValueError): return False
 def e(x): return html.escape(str(x),quote=True)
 def inp(n,ph='',typ='text'): return f'<input required name="{n}" type="{typ}" placeholder="{e(ph)}">'
 def form(action,body,csrf=''): return f'<form method="post" action="{action}"><input type="hidden" name="csrf" value="{e(csrf)}">{body}<button>Submit</button></form>'
@@ -61,9 +77,26 @@ def app(env,start):
                 length=int(env.get('CONTENT_LENGTH') or 0)
                 if length>(500000 if path=='/student-import' else 16000): raise ValueError()
                 d={k:v[0] for k,v in urllib.parse.parse_qs(env['wsgi.input'].read(length).decode()).items()}
+                if path in ['/otp-start','/otp-check']:
+                    target=int(d['school']); login=d['login'].strip(); phone=phone_number(d['phone'])
+                    student=c.execute("SELECT users.id FROM users JOIN student_phones ON users.id=student_phones.user WHERE school=? AND login=? AND role='student' AND phone=?",(target,login,phone)).fetchone()
+                    now=int(time.time()); window=now//900
+                    keys=[path+':phone:'+phone,path+':ip:'+env.get('REMOTE_ADDR','unknown')]
+                    for key in keys:
+                        limit=c.execute('SELECT * FROM otp_limits WHERE key=?',(key,)).fetchone()
+                        if limit and limit['window']==window and limit['attempts']>=5: return send(page('Too many attempts. Try again later.'),'429 Too Many Requests')
+                    for key in keys:
+                        c.execute('INSERT INTO otp_limits VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN window=excluded.window THEN attempts+1 ELSE 1 END,window=excluded.window',(key,window))
+                    c.commit()
+                    if path=='/otp-start':
+                        if student: otp_call(phone)
+                        return send(page('<h1>Verify your phone</h1><p>If your details match, an SMS code will arrive. Contact your institution if it does not.</p>'+form('/otp-check','<input type="hidden" name="school" value="'+e(target)+'"><input type="hidden" name="login" value="'+e(login)+'"><input type="hidden" name="phone" value="'+e(phone)+'">'+inp('code','SMS verification code'))))
+                    if not student or not re.fullmatch(r'[0-9]{4,10}',d['code']) or not otp_call(phone,d['code']): return send(page('<p>Verification unsuccessful.</p><a href="/portal">Try again</a>'),'403 Forbidden')
+                    t=secrets.token_urlsafe(32); c.execute('INSERT INTO sessions VALUES(?,?,?,?)',(t,student['id'],secrets.token_hex(24),now+28800))
+                    return redirect(headers=[('Set-Cookie',f'sid={t}; Path=/; HttpOnly; SameSite=Lax; Secure')])
                 if path=='/login':
                     a=c.execute('SELECT * FROM users WHERE school=? AND login=?',(int(d['school']),d['login'])).fetchone()
-                    if not a or not verify(d['password'],a['pw']): return send(page('<h2>Invalid login</h2><a href="/portal">Try again</a>'),'403 Forbidden')
+                    if not a or a['role']=='student' or not verify(d['password'],a['pw']): return send(page('<h2>Invalid login</h2><a href="/portal">Try again</a>'),'403 Forbidden')
                     t=secrets.token_urlsafe(32); c.execute('INSERT INTO sessions VALUES(?,?,?,?)',(t,a['id'],secrets.token_hex(24),int(time.time())+28800))
                     return redirect(headers=[('Set-Cookie',f'sid={t}; Path=/; HttpOnly; SameSite=Lax'+('' if os.getenv('LOCAL_HTTP')=='1' else '; Secure'))])
                 if not u or not hmac.compare_digest(d.get('csrf',''),u['csrf']): return send(page('Access denied'),'403 Forbidden')
@@ -88,23 +121,24 @@ def app(env,start):
                     target=int(d['school']) if role=='admin' else school
                     if not c.execute('SELECT 1 FROM schools WHERE id=?',(target,)).fetchone(): raise ValueError()
                     reader=csv.DictReader(io.StringIO(d['csv'].lstrip('\ufeff')))
-                    if not {'gr_number','name','class','access_code'}.issubset(reader.fieldnames or []): raise ValueError()
+                    if not {'gr_number','name','class','phone'}.issubset(reader.fieldnames or []): raise ValueError()
                     rows=list(reader)
                     if not rows or len(rows)>500: raise ValueError()
                     seen=set()
                     for row in rows:
                         login=(row['gr_number'] or '').strip()
                         name=(row['name'] or '').strip()
-                        code=row['access_code'] or ''
+                        phone=phone_number(row['phone'] or '')
                         if not login or len(login)>80 or not name or len(name)>120 or login in seen: raise ValueError()
                         seen.add(login)
                         existing=c.execute('SELECT id,role FROM users WHERE school=? AND login=?',(target,login)).fetchone()
                         if existing:
-                            if existing['role']!='student' or code: raise ValueError()
+                            if existing['role']!='student': raise ValueError()
                             uid=existing['id']
                         else:
-                            if len(code)<12 or len(code)>128: raise ValueError()
-                            uid=c.execute("INSERT INTO users(school,role,login,pw) VALUES(?,'student',?,?)",(target,login,hashpw(code))).lastrowid
+                            
+                            uid=c.execute("INSERT INTO users(school,role,login,pw) VALUES(?,'student',?,?)",(target,login,hashpw(secrets.token_urlsafe(32)))).lastrowid
+                        c.execute('INSERT INTO student_phones VALUES(?,?) ON CONFLICT(user) DO UPDATE SET phone=excluded.phone',(uid,phone))
                         c.execute("INSERT INTO student_profiles(user,display_name,class_name) VALUES(?,?,?) ON CONFLICT(user) DO UPDATE SET display_name=excluded.display_name,class_name=excluded.class_name",(uid,name,(row['class'] or '')[:80]))
                         for key,val in row.items():
                             if key and key.startswith('size_') and val and val.strip():
@@ -115,6 +149,7 @@ def app(env,start):
                     target=int(d['school']) if role=='admin' else school
                     student=c.execute("SELECT id FROM users WHERE school=? AND login=? AND role='student'",(target,d['login'].strip())).fetchone()
                     if not student or not d['display_name'].strip(): raise ValueError()
+                    c.execute('INSERT INTO student_phones VALUES(?,?) ON CONFLICT(user) DO UPDATE SET phone=excluded.phone',(student['id'],phone_number(d['phone'])))
                     c.execute("INSERT INTO student_profiles(user,display_name,class_name) VALUES(?,?,?) ON CONFLICT(user) DO UPDATE SET display_name=excluded.display_name,class_name=excluded.class_name",(student['id'],d['display_name'].strip()[:120],d.get('class_name','')[:80]))
                 elif path=='/student-size' and role in ['admin','school']:
                     target=int(d['school']) if role=='admin' else school
@@ -138,7 +173,7 @@ def app(env,start):
             return send(page(content or 'Not found'), '200 OK' if content else '404 Not Found')
         if path!='/portal': return send(page('Not found'),'404 Not Found')
         options=''.join(f'<option value="{s["id"]}">{e(s["name"])}</option>' for s in schools)
-        if not u: return send(page('<h1>My U4M</h1><p>Select your institution and sign in.</p>'+form('/login','<select name="school">'+options+'<option value="0">U4M administration</option></select>'+inp('login','GR number / Student ID / staff login')+inp('password','Private access code / password','password'))))
+        if not u: return send(page('<h1>myU4M</h1><h2>Student sign in</h2>'+form('/otp-start','<select name="school">'+options+'</select>'+inp('login','GR number / Student ID')+inp('phone','Registered parent / guardian phone','tel'))+'<h2>Staff sign in</h2>'+form('/login','<select name="school">'+options+'<option value="0">U4M administration</option></select>'+inp('login','Staff login')+inp('password','Password','password'))))
         csrf=u['csrf']; role=u['role']; school=u['school']
         body='<h1>'+e(role.title())+' dashboard</h1>'+form('/logout','Sign out ',csrf)
         fields=['id','product','size','qty','total','status']
@@ -160,8 +195,8 @@ def app(env,start):
             scope='<select name="school">'+options+'</select>' if role=='admin' else ''
             students=c.execute("SELECT users.school,users.login,COALESCE(student_profiles.display_name,'') AS name,COALESCE(student_profiles.class_name,'') AS class FROM users LEFT JOIN student_profiles ON users.id=student_profiles.user WHERE users.role='student'"+(' AND users.school=?' if role=='school' else '')+' ORDER BY users.school,users.login',(school,) if role=='school' else ()).fetchall()
             body+='<h2>Student directory</h2>'+table(students,['school','login','name','class'])
-            body+='<h2>Bulk student import</h2><p>Export your Excel sheet as CSV and paste its contents below. Required headers: gr_number,name,class,access_code. Optional size columns use size_PRODUCTID (for example size_12). New students need unique private access codes of at least 12 characters. Leave access_code blank for existing students. Maximum 500 rows per import.</p>'+form('/student-import',scope+'<textarea required name="csv" rows="8" placeholder="gr_number,name,class,access_code"></textarea>',csrf)
-            body+='<h2>Student profiles</h2>'+form('/student-profile',scope+inp('login','GR number / Student ID')+inp('display_name','Student name')+'<input name="class_name" placeholder="Class / division">',csrf)
+            body+='<h2>Bulk student import</h2><p>Export your Excel sheet as CSV and paste its contents below. Required headers: gr_number,name,class,phone. Optional size columns use size_PRODUCTID (for example size_12). Use the registered parent or guardian mobile number. Maximum 500 rows per import.</p>'+form('/student-import',scope+'<textarea required name="csv" rows="8" placeholder="gr_number,name,class,access_code"></textarea>',csrf)
+            body+='<h2>Student profiles</h2>'+form('/student-profile',scope+inp('login','GR number / Student ID')+inp('display_name','Student name')+inp('phone','Registered guardian phone','tel')+'<input name="class_name" placeholder="Class / division">',csrf)
             body+='<h2>Saved uniform sizes</h2>'+table(c.execute('SELECT id,school,name FROM products'+(' WHERE school=?' if role=='school' else ''),(school,) if role=='school' else ()),['id','school','name'])+form('/student-size',scope+inp('login','GR number / Student ID')+inp('product','Product ID','number')+'<select name="size">'+''.join('<option>'+s+'</option>' for s in ['XS','S','M','L','XL','XXL'])+'</select>',csrf)
             body+='<h2>Create account</h2>'+form('/user',('<select name="school">'+options+'</select><select name="role"><option>student</option><option>school</option></select>' if role=='admin' else '')+inp('login','Login ID')+inp('password','Password (10+ characters)','password'),csrf)
         return send(page(body))
