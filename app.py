@@ -30,9 +30,14 @@ def init():
         CREATE TABLE IF NOT EXISTS enquiries(id INTEGER PRIMARY KEY, created INTEGER NOT NULL, company TEXT NOT NULL, contact TEXT NOT NULL, email TEXT NOT NULL, phone TEXT NOT NULL, address TEXT NOT NULL, industry TEXT NOT NULL, employees INTEGER NOT NULL, solutions TEXT NOT NULL, fabric TEXT NOT NULL, message TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user INTEGER,csrf TEXT,expires INTEGER);
         """)
-        if not c.execute("SELECT 1 FROM users WHERE role='admin'").fetchone():
-            password=os.getenv("ADMIN_PASSWORD")
-            if password: c.execute("INSERT INTO users(school,role,login,pw) VALUES(0,'admin','admin',?)",(hashpw(password),))
+        password=os.getenv("ADMIN_PASSWORD")
+        if password:
+            admin=c.execute("SELECT id,role,pw FROM users WHERE school=0 AND login='admin'").fetchone()
+            if not admin:
+                c.execute("INSERT INTO users(school,role,login,pw) VALUES(0,'admin','admin',?)",(hashpw(password),))
+            elif admin['role']=='admin' and not verify(password,admin['pw']):
+                c.execute("UPDATE users SET pw=? WHERE id=?",(hashpw(password),admin['id']))
+                c.execute("DELETE FROM sessions WHERE user=?",(admin['id'],))
         if os.getenv("DEMO_MODE")=="1":
             c.execute("INSERT OR IGNORE INTO schools VALUES(1,'Demo Academy')")
             for role,login,pw in [('student','ST100','student123'),('school','school','school123')]:
