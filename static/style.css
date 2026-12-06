@@ -124,3 +124,8 @@ body:has(.home-video) .home-video .hero-portal,body:has(.home-video) .home-video
 
 /* Option 5: invisible homepage portal */
 body:has(.home-video) .home-video .hero-portal{background:transparent!important;color:#fff!important;backdrop-filter:none;-webkit-backdrop-filter:none;border:0!important;box-shadow:none!important;text-shadow:0 2px 5px rgba(0,0,0,.8);}body:has(.home-video) .hero-portal h2,body:has(.home-video) .hero-portal p,body:has(.home-video) .hero-portal small{color:#fff!important;}body:has(.home-video) .hero-portal .portal-focus{background:#fff!important;color:#111!important;border:0;border-radius:4px;text-shadow:none;}body:has(.home-video) .hero-portal .portal-focus:hover{background:#eee!important;color:#111!important;}
+
+/* Seamless video-to-story join, homepage only. */
+body:has(.home-story) .hero.corporate-hero.home-video{width:100%;margin:0;border:0;border-radius:0;box-shadow:none;}
+body:has(.home-story) .home-story{margin:0;padding:0;border:0;}
+body:has(.home-story) .home-story .craft{margin:0;border:0;}
