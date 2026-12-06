@@ -99,6 +99,15 @@ def app(env,start):
             </script>"""))
         csrf=u['csrf']; role=u['role']; school=u['school']
         body='<h1>'+e(role.title())+' dashboard</h1>'+form('/logout','Sign out ',csrf)
+        if role=='admin':
+            counts=[('Institutions','schools',''),('Registered individuals','users'," WHERE role='student'"),('Orders','orders',''),('Uniform products','products','')]
+            body='<style>.master{display:grid;grid-template-columns:220px minmax(0,1fr);gap:24px}.master aside{background:#29204c;color:white;padding:24px;border-radius:18px;align-self:start}.master aside a{display:block;color:white;padding:12px 0}.master article{padding:20px;background:#f4f0ff;border-radius:16px}.master section{margin:24px 0;padding:20px;border:1px solid #ddd;border-radius:16px}@media(max-width:700px){.master{grid-template-columns:1fr}}</style><div class="master"><aside><h2>U4M Admin</h2><a href="#overview">Overview</a><a href="#institutions">Institutions</a><a href="#individuals">Individuals</a><a href="#catalogue">Uniform catalogue</a><a href="#orders">Orders</a><a href="#support">Support</a>'+form('/logout','Sign out',csrf)+'</aside><div><h1 id="overview">Master dashboard</h1><div class="grid">'+''.join('<article><small>'+label+'</small><h2>'+str(c.execute('SELECT COUNT(*) FROM '+tbl+where).fetchone()[0])+'</h2></article>' for label,tbl,where in counts)+'</div>'
+            body+='<section id="institutions"><h2>Institutions</h2>'+table(schools,['id','name'])+form('/school',inp('name','Institution name'),csrf)+'</section>'
+            body+='<section id="individuals"><h2>Registered individuals</h2>'+table(c.execute("SELECT schools.name AS institution,users.login AS unique_number FROM users JOIN schools ON schools.id=users.school WHERE users.role='student' ORDER BY schools.name,users.login"),['institution','unique_number'])+form('/user','<select name="school">'+options+'</select><input type="hidden" name="role" value="student">'+inp('login','Unique number')+inp('password','Initial password (10+ characters)','password'),csrf)+'</section>'
+            body+='<section id="catalogue"><h2>Uniform catalogue</h2>'+table(c.execute('SELECT * FROM products'),['id','school','name','price','stock'])+form('/product','<select name="school">'+options+'</select>'+inp('name','Uniform name')+inp('price','Price in INR','number')+inp('stock','Stock','number'),csrf)+'</section>'
+            body+='<section id="orders"><h2>Orders</h2>'+table(c.execute('SELECT * FROM orders'),['id','school','user','product','size','qty','total','status'])+form('/deliver',inp('id','Order ID','number')+'Mark delivered',csrf)+'</section>'
+            body+='<section id="support"><h2>Support</h2>'+table(c.execute('SELECT * FROM tickets'),['id','school','message','status'])+form('/resolve',inp('id','Ticket ID','number'),csrf)+'</section></div></div>'
+            return send(page(body))
         fields=['id','product','size','qty','total','status']
         if role=='student':
             products=c.execute('SELECT * FROM products WHERE school=?',(school,)).fetchall()
