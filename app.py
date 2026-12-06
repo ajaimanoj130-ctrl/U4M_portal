@@ -38,6 +38,8 @@ def init():
             elif admin['role']=='admin' and not verify(password,admin['pw']):
                 c.execute("UPDATE users SET pw=? WHERE id=?",(hashpw(password),admin['id']))
                 c.execute("DELETE FROM sessions WHERE user=?",(admin['id'],))
+        admin_check=c.execute("SELECT role,pw FROM users WHERE school=0 AND login='admin'").fetchone()
+        print("Admin startup diagnostic: configured=%s account_exists=%s role_valid=%s password_synced=%s" % (bool(password),bool(admin_check),bool(admin_check and admin_check['role']=='admin'),bool(password and admin_check and verify(password,admin_check['pw']))),flush=True)
         if os.getenv("DEMO_MODE")=="1":
             c.execute("INSERT OR IGNORE INTO schools VALUES(1,'Demo Academy')")
             for role,login,pw in [('student','ST100','student123'),('school','school','school123')]:
@@ -130,7 +132,9 @@ def app(env,start):
                     c.execute('INSERT INTO otp_limits VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN window=excluded.window THEN attempts+1 ELSE 1 END,window=excluded.window',(key,window))
                     c.commit()
                     a=c.execute('SELECT * FROM users WHERE school=? AND login=?',(int(d['school']),d['login'])).fetchone()
-                    if not a or a['role']=='student' or not verify(d['password'],a['pw']): return send(page('<h2>Invalid login</h2><a href="/portal">Try again</a>'),'403 Forbidden')
+                    if not a or a['role']=='student' or not verify(d['password'],a['pw']):
+                        print("Staff login rejected: admin_scope=%s expected_admin_username=%s account_found=%s" % (d['school']=='0',d['login']=='admin',bool(a)),flush=True)
+                        return send(page('<h2>Invalid login</h2><a href="/admin-login">Try again</a>'),'403 Forbidden')
                     t=secrets.token_urlsafe(32); c.execute('INSERT INTO sessions VALUES(?,?,?,?)',(t,a['id'],secrets.token_hex(24),int(time.time())+28800))
                     return redirect(headers=[('Set-Cookie',f'sid={t}; Path=/; HttpOnly; SameSite=Lax'+('' if os.getenv('LOCAL_HTTP')=='1' else '; Secure'))])
                 if not u or not hmac.compare_digest(d.get('csrf',''),u['csrf']): return send(page('Access denied'),'403 Forbidden')
