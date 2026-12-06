@@ -217,10 +217,12 @@ def app(env,start):
                 elif path=='/admin-status' and role=='admin':
                     oid=int(d['id']); new=d['status']
                     order=c.execute('SELECT * FROM orders WHERE id=?',(oid,)).fetchone()
-                    transitions={'Pending':['Confirmed','Cancelled'],'Confirmed':['In production'],'In production':['Ready'],'Ready':['Dispatched'],'Dispatched':['Delivered']}
-                    if not order or new not in transitions.get(order['status'],[]): raise ValueError()
+                    allowed_statuses=['Pending','Confirmed','In production','Ready','Dispatched','Delivered','Cancelled']
+                    if not order or new not in allowed_statuses: raise ValueError()
                     if new=='Dispatched' and not c.execute('SELECT 1 FROM shipment_details WHERE order_id=?',(oid,)).fetchone(): raise ValueError()
-                    if new=='Cancelled': c.execute('UPDATE products SET stock=stock+? WHERE id=?',(order['qty'],order['product']))
+                    if new=='Cancelled' and order['status']!='Cancelled': c.execute('UPDATE products SET stock=stock+? WHERE id=?',(order['qty'],order['product']))
+                    if order['status']=='Cancelled' and new!='Cancelled':
+                        if not c.execute('UPDATE products SET stock=stock-? WHERE id=? AND stock>=?',(order['qty'],order['product'],order['qty'])).rowcount: raise ValueError()
                     c.execute('UPDATE orders SET status=? WHERE id=?',(new,oid))
                 elif path=='/product-edit' and role=='admin':
                     pid=int(d['product']); price=int(d['price']); stock=int(d['stock'])
@@ -331,7 +333,7 @@ def app(env,start):
                 body+='<h2 id="payments">Payment reconciliation</h2><p>Record only payments independently confirmed in your bank or payment provider account. Online gateway not connected.</p>'+form('/record-payment',inp('id','Order ID','number')+inp('amount','Received amount in INR','number')+inp('reference','Unique bank / payment reference'),csrf)
                 body+=table(c.execute('SELECT order_id,reference,amount FROM payment_receipts ORDER BY order_id DESC'),['order_id','reference','amount'])
                 body+='<h2 id="shipments">Shipment tracking</h2>'+form('/shipment',inp('id','Order ID','number')+inp('carrier','Courier name')+inp('tracking','Tracking number'),csrf)+table(c.execute('SELECT * FROM shipment_details ORDER BY order_id DESC'),['order_id','carrier','tracking'])
-                body+='<h2 id="orders">Order fulfilment</h2>'+form('/admin-status',inp('id','Order ID','number')+'<select name="status">'+''.join('<option>'+x+'</option>' for x in ['Confirmed','In production','Ready','Dispatched','Delivered','Cancelled'])+'</select>',csrf)
+                body+='<h2 id="orders">Order fulfilment</h2>'+form('/admin-status',inp('id','Order ID','number')+'<select name="status">'+''.join('<option>'+x+'</option>' for x in ['Pending','Confirmed','In production','Ready','Dispatched','Delivered','Cancelled'])+'</select>',csrf)
             else:
                 body+='<h2>More settings</h2>'+form('/user',scope+'<input type="hidden" name="role" value="school">'+inp('login','Manager login')+inp('password','Password (10+ characters)','password'),csrf)
                 body+='<h3>Support</h3>'+table(c.execute('SELECT * FROM tickets'),['id','school','message','status'])+form('/resolve',inp('id','Ticket ID','number'),csrf)
