@@ -1,5 +1,9 @@
 
 from corporate import NAV, HOME, PAGES
+# Public navigation always enters the student-facing login.
+NAV=NAV.replace('href="/portal"','href="/student-login"') if isinstance(NAV,str) else NAV
+HOME=HOME.replace('href="/portal"','href="/student-login"')
+PAGES={k:v.replace('href="/portal"','href="/student-login"') for k,v in PAGES.items()}
 import os, sqlite3, secrets, hashlib, hmac, html, urllib.parse, csv, io, re, urllib.request, base64, json
 from wsgiref.simple_server import make_server
 from http.cookies import SimpleCookie
@@ -120,7 +124,7 @@ def app(env,start):
                     if path=='/otp-start':
                         if student: otp_call(phone)
                         return send(page('<h1>Verify your phone</h1><p>If your details match, an SMS code will arrive. Contact your institution if it does not.</p>'+form('/otp-check','<input type="hidden" name="school" value="'+e(target)+'"><input type="hidden" name="login" value="'+e(login)+'"><input type="hidden" name="phone" value="'+e(phone)+'">'+inp('code','SMS verification code'))))
-                    if not student or not re.fullmatch(r'[0-9]{4,10}',d['code']) or not otp_call(phone,d['code']): return send(page('<p>Verification unsuccessful.</p><a href="/portal">Try again</a>'),'403 Forbidden')
+                    if not student or not re.fullmatch(r'[0-9]{4,10}',d['code']) or not otp_call(phone,d['code']): return send(page('<p>Verification unsuccessful.</p><a href="/student-login">Try again</a>'),'403 Forbidden')
                     t=secrets.token_urlsafe(32); c.execute('INSERT INTO sessions VALUES(?,?,?,?)',(t,student['id'],secrets.token_hex(24),now+28800))
                     return redirect(headers=[('Set-Cookie',f'sid={t}; Path=/; HttpOnly; SameSite=Lax; Secure')])
                 if path=='/login':
@@ -256,7 +260,9 @@ def app(env,start):
         if path.startswith('/company/'):
             content=PAGES.get(path.split('/')[-1])
             return send(page(content or 'Not found'), '200 OK' if content else '404 Not Found')
-        if path not in ['/portal','/admin-login']: return send(page('Not found'),'404 Not Found')
+        if path not in ['/portal','/admin-login','/student-login']: return send(page('Not found'),'404 Not Found')
+        if path=='/student-login' and u and u['role']!='student': u=None
+        if path=='/admin-login' and u and u['role']=='student': u=None
         options=''.join(f'<option value="{s["id"]}">{e(s["name"])}</option>' for s in schools)
         if not u:
             if path=='/admin-login':
