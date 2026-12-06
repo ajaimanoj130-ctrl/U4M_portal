@@ -131,4 +131,7 @@ body:has(.home-story) .home-story{margin:0;padding:0;border:0;}
 body:has(.home-story) .home-story .craft{margin:0;border:0;}
 
 
-body:has(.home-video) .home-video .hero-scroll{font-size:20px!important}
+body:has(.home-video) .home-video .hero-scroll{font-size:18px!important}
+
+body:has(.home-video) header img{width:125px}
+@media(min-width:801px){body:has(.home-video) header{grid-template-columns:125px 1fr 125px}}
