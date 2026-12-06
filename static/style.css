@@ -129,3 +129,9 @@ body:has(.home-video) .home-video .hero-portal{background:transparent!important;
 body:has(.home-story) .hero.corporate-hero.home-video{width:100%;margin:0;border:0;border-radius:0;box-shadow:none;}
 body:has(.home-story) .home-story{margin:0;padding:0;border:0;}
 body:has(.home-story) .home-story .craft{margin:0;border:0;}
+
+/* Center the scroll cue horizontally, above the lower edge. */
+body:has(.home-video) .home-video .hero-scroll{left:50%;right:auto;bottom:10%;transform:translateX(-50%);white-space:nowrap;animation:u4m-centered-nudge 2s ease-in-out infinite;z-index:4}
+@keyframes u4m-centered-nudge{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,5px)}}
+@media(max-width:800px){body:has(.home-video) .home-video .hero-scroll{bottom:4%}}
+@media(prefers-reduced-motion:reduce){body:has(.home-video) .home-video .hero-scroll{animation:none}}
