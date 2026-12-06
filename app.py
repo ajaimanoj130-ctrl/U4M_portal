@@ -79,7 +79,7 @@ def app(env,start):
         if method=='POST':
             try:
                 length=int(env.get('CONTENT_LENGTH') or 0)
-                if length>(500000 if path=='/student-import' else 16000): raise ValueError()
+                if length>(3000000 if path=='/student-import' else 16000): raise ValueError()
                 d={k:v[0] for k,v in urllib.parse.parse_qs(env['wsgi.input'].read(length).decode(),keep_blank_values=True,max_num_fields=40).items()}
                 if path=='/enquiry':
                     if d.get('website'): raise ValueError()
@@ -189,7 +189,7 @@ def app(env,start):
                     reader=csv.DictReader(io.StringIO(d['csv'].lstrip('\ufeff')))
                     if not {'gr_number','name','class','phone'}.issubset(reader.fieldnames or []): raise ValueError()
                     rows=list(reader)
-                    if not rows or len(rows)>500: raise ValueError()
+                    if not rows or len(rows)>2000: raise ValueError()
                     seen=set()
                     for row in rows:
                         login=(row['gr_number'] or '').strip()
@@ -254,7 +254,7 @@ def app(env,start):
             body+='<h2 id="enquiries">Corporate enquiries</h2>'+table(c.execute('SELECT * FROM enquiries ORDER BY id DESC LIMIT 200'),['id','company','contact','email','phone','address','industry','employees','solutions','fabric','message'])
             metrics=[('Institutions',c.execute('SELECT COUNT(*) FROM schools').fetchone()[0]),('Students',c.execute("SELECT COUNT(*) FROM users WHERE role='student'").fetchone()[0]),('Open order lines',c.execute("SELECT COUNT(*) FROM orders WHERE status NOT IN ('Delivered','Cancelled')").fetchone()[0]),('Pending order value (INR)',c.execute("SELECT COALESCE(SUM(total),0) FROM orders WHERE status='Pending'").fetchone()[0]),('Confirmed and later order value (INR)',c.execute("SELECT COALESCE(SUM(total),0) FROM orders WHERE status NOT IN ('Pending','Cancelled')").fetchone()[0]),('Open support tickets',c.execute("SELECT COUNT(*) FROM tickets WHERE status='Open'").fetchone()[0])]
             body+='<div class="grid">'+''.join('<article><h3>'+e(label)+'</h3><p>'+e(value)+'</p></article>' for label,value in metrics)+'</div><p>Order values are not verified online payment receipts.</p>'
-            body+='<h2 id="institutions">Institutions</h2>'+table(c.execute("SELECT schools.id,schools.name,(SELECT COUNT(*) FROM users WHERE school=schools.id AND role='student') AS students,(SELECT COUNT(*) FROM orders WHERE school=schools.id) AS order_lines FROM schools ORDER BY name"),['id','name','students','order_lines'])
+            body+='<h2 id="institutions">Institutions</h2><p>Onboarding checklist: 1. Add institution. 2. Create institution manager account (school role). 3. Add uniform products. 4. Import student records. 5. Verify student access.</p>'+table(c.execute("SELECT schools.id,schools.name,(SELECT COUNT(*) FROM users WHERE school=schools.id AND role='student') AS students,(SELECT COUNT(*) FROM orders WHERE school=schools.id) AS order_lines FROM schools ORDER BY name"),['id','name','students','order_lines'])
             body+='<h2 id="inventory">Inventory and pricing</h2>'+table(c.execute('SELECT products.id,schools.name AS institution,products.name,price,stock FROM products JOIN schools ON schools.id=products.school ORDER BY schools.name,products.name'),['id','institution','name','price','stock'])
             body+=form('/product-edit',inp('product','Product ID','number')+inp('name','Product name')+inp('price','New price in INR','number')+inp('stock','Current available stock','number'),csrf)
             body+='<h2 id="payments">Payment reconciliation</h2><p>Record only payments independently confirmed in your bank or payment provider account. Online gateway not connected.</p>'+form('/record-payment',inp('id','Order ID','number')+inp('amount','Received amount in INR','number')+inp('reference','Unique bank / payment reference'),csrf)
@@ -289,7 +289,8 @@ def app(env,start):
             scope='<select name="school">'+options+'</select>' if role=='admin' else ''
             students=c.execute("SELECT users.school,users.login,COALESCE(student_profiles.display_name,'') AS name,COALESCE(student_profiles.class_name,'') AS class FROM users LEFT JOIN student_profiles ON users.id=student_profiles.user WHERE users.role='student'"+(' AND users.school=?' if role=='school' else '')+' ORDER BY users.school,users.login',(school,) if role=='school' else ()).fetchall()
             body+='<h2 id="students">Student directory</h2>'+table(students,['school','login','name','class'])
-            body+='<h2 id="import">Bulk student import</h2><p>Export your Excel sheet as CSV and paste its contents below. Required headers: gr_number,name,class,phone. Optional size columns use size_PRODUCTID (for example size_12). Use the registered parent or guardian mobile number. Maximum 500 rows per import.</p>'+form('/student-import',scope+'<textarea required name="csv" rows="8" placeholder="gr_number,name,class,phone"></textarea>',csrf)
+            body+='<h2 id="import">Bulk student import</h2><p>Upload an Excel-compatible CSV file or paste rows. Required headers: gr_number,name,class,phone. Optional size columns: size_PRODUCTID. Preserve IDs and phone numbers as text. Maximum 2,000 rows.</p>'+form('/student-import',scope+'<label>Choose CSV file<input type="file" accept=".csv,text/csv" id="studentFile"></label><p><a download="u4m-students.csv" href="data:text/csv;charset=utf-8,gr_number%2Cname%2Cclass%2Cphone%0A">Download student template</a></p><textarea required id="studentCsv" name="csv" rows="8" placeholder="gr_number,name,class,phone"></textarea><p id="importStatus" aria-live="polite"></p>',csrf).replace('<button>Submit</button>','<button>Import students</button>')+"""<script>document.getElementById('studentFile').addEventListener('change',async function(){const f=this.files[0],status=document.getElementById('importStatus');if(!f)return;if(f.size>500000){status.textContent='File too large. Split into smaller batches.';return;}try{document.getElementById('studentCsv').value=await f.text();status.textContent='File loaded. Review the contents before importing.';}catch(e){status.textContent='Unable to read file.';}});</script>"""
+
             body+='<h2>Student profiles</h2>'+form('/student-profile',scope+inp('login','GR number / Student ID')+inp('display_name','Student name')+inp('phone','Registered guardian phone','tel')+'<input name="class_name" placeholder="Class / division">',csrf)
             body+='<h2>Saved uniform sizes</h2>'+table(c.execute('SELECT id,school,name FROM products'+(' WHERE school=?' if role=='school' else ''),(school,) if role=='school' else ()),['id','school','name'])+form('/student-size',scope+inp('login','GR number / Student ID')+inp('product','Product ID','number')+'<select name="size">'+''.join('<option>'+s+'</option>' for s in ['XS','S','M','L','XL','XXL'])+'</select>',csrf)
             body+='<h2>Create account</h2>'+form('/user',('<select name="school">'+options+'</select><select name="role"><option>student</option><option>school</option></select>' if role=='admin' else '')+inp('login','Login ID')+inp('password','Password (10+ characters)','password'),csrf)
