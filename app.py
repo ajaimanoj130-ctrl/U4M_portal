@@ -27,6 +27,7 @@ def init():
         CREATE TABLE IF NOT EXISTS student_phones(user INTEGER PRIMARY KEY REFERENCES users(id), phone TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS otp_limits(key TEXT PRIMARY KEY, window INTEGER NOT NULL, attempts INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS student_sizes(user INTEGER NOT NULL REFERENCES users(id), product INTEGER NOT NULL REFERENCES products(id), size TEXT NOT NULL, PRIMARY KEY(user,product));
+        CREATE TABLE IF NOT EXISTS enquiries(id INTEGER PRIMARY KEY, created INTEGER NOT NULL, company TEXT NOT NULL, contact TEXT NOT NULL, email TEXT NOT NULL, phone TEXT NOT NULL, address TEXT NOT NULL, industry TEXT NOT NULL, employees INTEGER NOT NULL, solutions TEXT NOT NULL, fabric TEXT NOT NULL, message TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,user INTEGER,csrf TEXT,expires INTEGER);
         """)
         if not c.execute("SELECT 1 FROM users WHERE role='admin'").fetchone():
@@ -80,6 +81,24 @@ def app(env,start):
                 length=int(env.get('CONTENT_LENGTH') or 0)
                 if length>(500000 if path=='/student-import' else 16000): raise ValueError()
                 d={k:v[0] for k,v in urllib.parse.parse_qs(env['wsgi.input'].read(length).decode(),keep_blank_values=True,max_num_fields=40).items()}
+                if path=='/enquiry':
+                    if d.get('website'): raise ValueError()
+                    fields=[d.get(k,'').strip() for k in ('company','contact','email','phone','address','industry')]
+                    if any(not x or len(x)>500 for x in fields) or not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+',fields[2]): raise ValueError()
+                    fields[3]=phone_number(fields[3])
+                    employees=int(d['employees'])
+                    if not 1<=employees<=10000000 or d.get('consent')!='yes': raise ValueError()
+                    solutions=', '.join(label for key,label in [('manufacturing','Uniform manufacturing'),('ordering','Digital ordering'),('inventory','Inventory management'),('tracking','Order tracking'),('distribution','Distribution support')] if d.get(key)=='yes')
+                    fabric=d.get('fabric','').strip(); message=d.get('message','').strip()
+                    if len(fabric)>500 or len(message)>3000: raise ValueError()
+                    window=int(time.time())//900; key='enquiry:'+env.get('REMOTE_ADDR','unknown')
+                    c.execute('BEGIN IMMEDIATE')
+                    limit=c.execute('SELECT * FROM otp_limits WHERE key=?',(key,)).fetchone()
+                    if limit and limit['window']==window and limit['attempts']>=5: return send(page('Too many submissions. Try again later.'),'429 Too Many Requests')
+                    c.execute('INSERT INTO otp_limits VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN window=excluded.window THEN attempts+1 ELSE 1 END,window=excluded.window',(key,window))
+                    c.execute('INSERT INTO enquiries(created,company,contact,email,phone,address,industry,employees,solutions,fabric,message) VALUES(?,?,?,?,?,?,?,?,?,?,?)',(int(time.time()),*fields,employees,solutions,fabric,message))
+                    c.commit()
+                    return redirect('/company/enquiry-received')
                 if path in ['/otp-start','/otp-check']:
                     target=int(d['school']); login=d['login'].strip(); phone=phone_number(d['phone'])
                     student=c.execute("SELECT users.id FROM users JOIN student_phones ON users.id=student_phones.user WHERE school=? AND login=? AND role='student' AND phone=?",(target,login,phone)).fetchone()
@@ -215,6 +234,7 @@ def app(env,start):
                 return redirect()
             except (ValueError,KeyError,TypeError,csv.Error,sqlite3.IntegrityError):
                 c.rollback()
+                if path=='/enquiry': return send(page('<h2>Please check your enquiry details.</h2><a href="/company/contact">Return to enquiry form</a>'),'400 Bad Request')
                 return send(page('<h2>Invalid or duplicate entry</h2><a href="/portal">Return</a>'),'400 Bad Request')
         if path=='/': return send(page(HOME))
         if path.startswith('/company/'):
@@ -227,6 +247,7 @@ def app(env,start):
         body='<h1>'+e(role.title())+' dashboard</h1>'+form('/logout','Sign out ',csrf)
         if role=='admin':
             body='<h1>U4M administration</h1>'+form('/logout','Sign out',csrf)
+            body+='<h2>Corporate enquiries</h2>'+table(c.execute('SELECT * FROM enquiries ORDER BY id DESC LIMIT 200'),['id','company','contact','email','phone','address','industry','employees','solutions','fabric','message'])
             metrics=[('Institutions',c.execute('SELECT COUNT(*) FROM schools').fetchone()[0]),('Students',c.execute("SELECT COUNT(*) FROM users WHERE role='student'").fetchone()[0]),('Open order lines',c.execute("SELECT COUNT(*) FROM orders WHERE status NOT IN ('Delivered','Cancelled')").fetchone()[0]),('Pending order value (INR)',c.execute("SELECT COALESCE(SUM(total),0) FROM orders WHERE status='Pending'").fetchone()[0]),('Confirmed and later order value (INR)',c.execute("SELECT COALESCE(SUM(total),0) FROM orders WHERE status NOT IN ('Pending','Cancelled')").fetchone()[0]),('Open support tickets',c.execute("SELECT COUNT(*) FROM tickets WHERE status='Open'").fetchone()[0])]
             body+='<div class="grid">'+''.join('<article><h3>'+e(label)+'</h3><p>'+e(value)+'</p></article>' for label,value in metrics)+'</div><p>Order values are not verified online payment receipts.</p>'
             body+='<h2>Institutions</h2>'+table(c.execute("SELECT schools.id,schools.name,(SELECT COUNT(*) FROM users WHERE school=schools.id AND role='student') AS students,(SELECT COUNT(*) FROM orders WHERE school=schools.id) AS order_lines FROM schools ORDER BY name"),['id','name','students','order_lines'])
