@@ -97,3 +97,17 @@ body:has(.home-story) main{max-width:none;width:100%;padding:0}
 for key,pid in [('STUDIO',36731335),('TAILOR',33078826),('SEWING',6461197),('PATTERNS',4614197),('OFFICE',7654395),('AIRCRAFT',29877226)]:
     HOME_STORY=HOME_STORY.replace('src="'+key+'"','src="'+home_image(pid)+'"')
 HOME=HOME.replace('href="#collections"','href="#home-story"',1).replace('aria-label="Scroll down to collections"','aria-label="Scroll down to our story"',1).replace('<section id="collections">',HOME_STORY+'<section id="collections">',1)
+
+
+# Scroll-linked cinematic handoff from craft to management.
+HOME += """<style>
+.home-story .craft{height:245vh;z-index:1}
+.home-story .management{z-index:2;margin-top:-100svh;clip-path:inset(var(--wipe,0%) 0 0 0);background:#171717}
+.home-story .management .back{transform:scale(var(--office-scale,1));transform-origin:center}
+.home-story .management-copy{opacity:var(--copy-opacity,1);transform:translateY(var(--copy-offset,0px));text-shadow:0 2px 12px #0009}
+body:has(.home-story) .home-story .management p{color:#fff!important}
+.home-story .craft-stage .back{transform:scale(var(--craft-scale,1))}
+@media(prefers-reduced-motion:reduce){.home-story .craft{height:100svh}.home-story .management{margin-top:0;clip-path:none}.home-story .management-copy{opacity:1;transform:none}}
+</style><script>
+(()=>{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const craft=document.querySelector('.home-story .craft'),management=document.querySelector('.home-story .management');if(!craft||!management)return;let queued=false;const clamp=x=>Math.max(0,Math.min(1,x));function render(){queued=false;const r=craft.getBoundingClientRect(),h=management.offsetHeight||innerHeight,p=clamp((h-r.bottom+h)/h),q=p*p*(3-2*p),c=clamp((p-.25)/.65);management.style.setProperty('--wipe',((1-q)*100)+'%');management.style.setProperty('--office-scale',1.12-.12*q);management.style.setProperty('--copy-opacity',c);management.style.setProperty('--copy-offset',((1-c)*45)+'px');craft.style.setProperty('--craft-scale',1+.06*q)}function tick(){if(!queued){queued=true;requestAnimationFrame(render)}}addEventListener('scroll',tick,{passive:true});addEventListener('resize',tick);render()})();
+</script>"""
