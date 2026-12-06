@@ -102,7 +102,7 @@ HOME=HOME.replace('href="#collections"','href="#home-story"',1).replace('aria-la
 # Scroll-linked cinematic handoff from craft to management.
 HOME += """<style>
 .home-story .craft{height:245vh;z-index:1}
-.home-story .management{z-index:2;margin-top:-100svh;clip-path:inset(var(--wipe,0%) 0 0 0);background:#171717}
+.home-story .management{z-index:2;margin-top:-100svh;clip-path:inset(0 var(--wipe,0%) 0 0);background:#171717}
 .home-story .management .back{transform:scale(var(--office-scale,1));transform-origin:center}
 .home-story .management-copy{opacity:var(--copy-opacity,1);transform:translateY(var(--copy-offset,0px));text-shadow:0 2px 12px #0009}
 body:has(.home-story) .home-story .management p{color:#fff!important}
