@@ -68,3 +68,32 @@ body:has(.ua) main{max-width:none!important;width:100%!important;padding:0!impor
 
 # Careers landing page, independent of the existing About experience.
 PAGES["careers"]=wrap(banner("Careers at U4M","Help shape the future of uniforms.")+_photo(3184339,"Illustrative team collaboration",True)+editorial("JOIN OUR TEAM","Build something that matters.","From garment design and manufacturing to digital tools, we believe thoughtful work can make everyday uniforms better.")+blocks([("Design &amp; development","Explore fabric, fit and practical garment design."),("Manufacturing &amp; operations","Help turn ideas into dependable products."),("Digital &amp; business","Help make uniform management simpler.")])+editorial("OPPORTUNITIES","Work with us.","Current vacancies and application details will be published here when available."))
+
+
+# Homepage-only scroll narrative.
+def home_image(pid):
+    return 'https://images.pexels.com/photos/'+str(pid)+'/pexels-photo-'+str(pid)+'.jpeg?auto=compress&cs=tinysrgb&w=1800'
+HOME_STORY = """<style>
+body:has(.home-story) main{max-width:none;width:100%;padding:0}
+.home-story{color:#fff;background:#171717;overflow:clip}
+.home-story *{box-sizing:border-box}
+.home-story .craft{position:relative;height:180vh}
+.home-story .craft-stage{position:sticky;top:0;height:100svh;overflow:hidden;isolation:isolate}
+.home-story .back{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.home-story .craft-stage:after,.home-story .management:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#0009,#0002);z-index:-1}
+.home-story h2{color:inherit;font-size:clamp(36px,6vw,90px);line-height:1.02;letter-spacing:-.04em;margin:0}
+.home-story .craft-copy{position:absolute;left:7%;top:10%;max-width:70%;z-index:4;text-shadow:0 2px 15px #0008}
+.home-story .layer{position:absolute;object-fit:cover;box-shadow:0 12px 40px #0005;width:28%;height:43%;transition:transform .12s linear,opacity .12s linear}
+.home-story .one{left:9%;bottom:8%;height:49%;width:24%}.home-story .two{left:36%;bottom:16%}.home-story .three{right:6%;bottom:7%}
+.home-story .management{position:sticky;top:0;height:100svh;display:flex;align-items:center;padding:7%;isolation:isolate;overflow:hidden}
+.home-story .management-copy{max-width:650px}.home-story .management p{font-size:clamp(17px,2vw,25px);max-width:520px}.home-story .management a{display:inline-block;background:white;color:#171717;padding:15px 24px;text-decoration:none}
+.home-story .overlay{position:relative;height:100svh;z-index:5}.home-story .overlay svg{width:100%;height:100%;display:block}
+.home-story .industry{position:relative;min-height:65vh;display:flex;align-items:end;padding:7%;isolation:isolate}.home-story .industry:after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#000a,transparent);z-index:-1}
+@media(max-width:700px){.home-story .craft-copy{max-width:90%;top:12%}.home-story .layer{width:37%;height:31%}.home-story .one{left:5%;bottom:27%;width:35%;height:40%}.home-story .two{left:32%;bottom:15%}.home-story .three{right:4%;bottom:5%}}
+@media(prefers-reduced-motion:reduce){.home-story .craft{height:100svh}.home-story .layer{transition:none}.home-story .management{position:relative}.home-story .overlay{background:white;color:#171717}.home-story .overlay svg{background:#171717}}
+</style><div class="home-story" id="home-story"><div class="craft"><div class="craft-stage"><img class="back" src="STUDIO" alt="Garment design studio"><div class="craft-copy"><h2>More than uniforms.<br>Made with care.</h2></div><img class="layer one" src="TAILOR" alt="Tailor at work"><img class="layer two" src="SEWING" alt="Sewing and measuring"><img class="layer three" src="PATTERNS" alt="Garment patterns"></div></div><div class="management"><img class="back" src="OFFICE" alt="Professional team in an office"><div class="management-copy"><h2>Uniform management.<br>Simplified.</h2><p>Personalized ordering, tracking and support, all in one place.</p><a href="/portal">Explore myU4M →</a></div></div><div class="overlay"><svg viewBox="0 0 1000 600" preserveAspectRatio="none" role="img" aria-label="Care for people. Care for the planet."><defs><mask id="u4m-cutout"><rect width="1000" height="600" fill="white"/><g fill="black" font-family="Arial,sans-serif" font-weight="900" font-size="108" text-anchor="middle"><text x="500" y="265">CARE FOR PEOPLE.</text><text x="500" y="385">CARE FOR THE PLANET.</text></g></mask></defs><rect width="1000" height="600" fill="white" mask="url(#u4m-cutout)"/></svg></div><div class="industry"><img class="back" src="AIRCRAFT" alt="Airport ground crew at work"><h2>For people who<br>make a difference.</h2></div></div><script>
+(()=>{const root=document.querySelector('.home-story'),stage=root.querySelector('.craft'),layers=[...root.querySelectorAll('.layer')];if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;let queued=false;function draw(){queued=false;const r=stage.getBoundingClientRect(),p=Math.max(0,Math.min(1,-r.top/Math.max(1,r.height-innerHeight)));layers.forEach((el,i)=>{const t=Math.max(0,Math.min(1,(p+.18-i*.19)/.35));el.style.opacity=t;el.style.transform='translateY('+((1-t)*120)+'px)';});}function tick(){if(!queued){queued=true;requestAnimationFrame(draw)}}addEventListener('scroll',tick,{passive:true});addEventListener('resize',tick);draw()})();
+</script>"""
+for key,pid in [('STUDIO',36731335),('TAILOR',33078826),('SEWING',6461197),('PATTERNS',4614197),('OFFICE',7654395),('AIRCRAFT',29877226)]:
+    HOME_STORY=HOME_STORY.replace('src="'+key+'"','src="'+home_image(pid)+'"')
+HOME=HOME.replace('href="#collections"','href="#home-story"',1).replace('aria-label="Scroll down to collections"','aria-label="Scroll down to our story"',1).replace('<section id="collections">',HOME_STORY+'<section id="collections">',1)
