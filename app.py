@@ -291,7 +291,7 @@ def app(env,start):
                     if min(price,stock)<0 or not c.execute('SELECT 1 FROM schools WHERE id=?',(target,)).fetchone(): raise ValueError()
                     c.execute('INSERT INTO products(school,name,price,stock) VALUES(?,?,?,?)',(target,d['name'],price,stock))
                 else: return send(page('Access denied'),'403 Forbidden')
-                return redirect('/portal?tab='+('products' if path in ['/product','/product-edit'] else 'orders' if path in ['/admin-status','/record-payment','/shipment','/deliver'] else 'students') if role=='admin' else '/portal')
+                return redirect('/portal?tab='+('products' if path in ['/product','/product-edit'] else 'orders' if path in ['/admin-status','/record-payment','/shipment','/deliver'] else 'students') if role=='admin' else '/portal?view='+({'/order':'catalogue','/cart-remove':'cart','/checkout':'orders','/ticket':'support'}.get(path,'profile')) if role=='student' else '/portal')
             except (ValueError,KeyError,TypeError,csv.Error,sqlite3.IntegrityError):
                 c.rollback()
                 if path=='/enquiry': return send(page('<h2>Please check your enquiry details.</h2><a href="/company/contact">Return to enquiry form</a>'),'400 Bad Request')
@@ -365,6 +365,25 @@ def app(env,start):
             body+='</section><section class="shopsection" id="orders"><h2>My orders and delivery tracking</h2>'+table(c.execute('SELECT shipment_details.order_id,carrier,tracking,orders.status FROM shipment_details JOIN orders ON orders.id=shipment_details.order_id WHERE orders.user=?',(u['id'],)),['order_id','carrier','tracking','status'])
             body+='<h2>Orders</h2>'+table(c.execute('SELECT * FROM orders WHERE user=?',(u['id'],)),fields)+'</section><section class="shopsection" id="support"><h2>Replacement or support request</h2>'+form('/ticket','<textarea required name="message" placeholder="Describe the issue"></textarea>',csrf)+table(c.execute('SELECT * FROM tickets WHERE user=?',(u['id'],)),['id','message','status'])
             body+='</section>'
+            views=['profile','catalogue','cart','orders','support']
+            view=urllib.parse.parse_qs(env.get('QUERY_STRING','')).get('view',['profile'])[0]
+            if view not in views: view='profile'
+            hero_start=body.index('<div class="shophero">')
+            nav_start=body.index('<nav class="shopnav">',hero_start)
+            hero=body[hero_start:nav_start]
+            body=body[:hero_start]+body[nav_start:]
+            for key in views:
+                body=body.replace('href="#'+key+'"','href="/portal?view='+key+'"')
+            body=body.replace('href="/portal?view='+view+'"','aria-current="page" href="/portal?view='+view+'"',1)
+            if view=='catalogue':
+                body=body.replace('<section class="shopsection" id="catalogue">','<section class="shopsection" id="catalogue">'+hero.replace('href="#catalogue"','href="/portal?view=cart"').replace('Shop the collection','View shopping cart'),1)
+            for key in views:
+                if key!=view: body=body.replace('<section class="shopsection" id="'+key+'">','<section hidden class="shopsection" id="'+key+'">',1)
+            if view in ['profile','catalogue']:
+                next_view=views[views.index(view)+1]
+                next_label='Browse catalogue' if view=='profile' else 'View shopping cart'
+                body+='<div class="shopnext"><a href="/portal?view='+next_view+'">'+next_label+' →</a></div>'
+            body+='<style>.shopsection[hidden]{display:none!important}.shopnav{position:static;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;padding:16px;margin:24px 0}.shopnav a{display:flex;align-items:center;justify-content:center;text-align:center;min-height:64px;padding:14px 10px;font-size:clamp(16px,1.6vw,21px);font-weight:750;line-height:1.25;background:#f1ecfb;border:1px solid #e4daf7;border-radius:14px;transition:transform .18s,background .18s,color .18s,box-shadow .18s}.shopnav a:hover,.shopnav a:focus-visible{transform:translateY(-3px);background:#e0d4fa;box-shadow:0 8px 20px #39276b22}.shopnav a[aria-current=page]{background:#39276b;color:white;border-color:#39276b}.shopsection h2{font-size:clamp(26px,3vw,38px);letter-spacing:-.035em}.shopsection#profile{padding:clamp(24px,5vw,48px);min-height:220px}.shopsection#profile p{font-size:20px}.shopnext{display:flex;justify-content:flex-end;margin:24px 0}.shopnext a{background:#39276b;color:white;padding:16px 28px;border-radius:14px;font-size:19px;font-weight:700;text-decoration:none;transition:transform .18s,background .18s}.shopnext a:hover{transform:translateY(-3px);background:#5942ac}.shophero{margin-bottom:30px}@media(max-width:760px){.shopnav{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px}.shopnav a{min-height:48px;font-size:17px}.shopnav a:last-child{grid-column:1/-1}}@media(prefers-reduced-motion:reduce){.shopnav a,.shopnext a{transition:none;transform:none!important}}</style>'
         else:
             orders=c.execute('SELECT * FROM orders'+(' WHERE school=?' if role=='school' else ''),(school,) if role=='school' else ()).fetchall()
             body+='<h2>Orders</h2>'+table(orders,['school','user']+fields)+form('/confirm' if role=='school' else '/deliver',inp('id','Order ID','number')+('Confirm collected payment' if role=='school' else 'Mark delivered (legacy confirmed orders)'),csrf)
