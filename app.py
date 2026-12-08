@@ -425,7 +425,7 @@ def app(env,start):
             view=urllib.parse.parse_qs(env.get('QUERY_STRING','')).get('view',['profile'])[0]
             if view not in views: view='profile'
             hero_start=body.index('<div class="shophero">')
-            nav_start=body.index('<nav class="shopnav">',hero_start)
+            nav_start=body.index('<nav class="shopnav primarynav">',hero_start)
             hero=body[hero_start:nav_start]
             body=body[:hero_start]+body[nav_start:]
             for key in views:
