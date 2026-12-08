@@ -101,6 +101,20 @@ def init():
                 c.execute("INSERT OR IGNORE INTO users(school,role,login,pw) VALUES(1,?,?,?)",(role,login,hashpw(pw)))
             if not c.execute("SELECT 1 FROM products WHERE school=1").fetchone():
                 c.execute("INSERT INTO products(school,name,price,stock) VALUES(1,'School shirt',450,100),(1,'School trousers',550,100)")
+        # One-time fictional pilot seed; never modifies existing institutions.
+        if not c.execute("SELECT 1 FROM schools WHERE name=?",("Greenwood Public School (Pilot)",)).fetchone():
+            c.execute("INSERT INTO schools(name) VALUES(?)",("Greenwood Public School (Pilot)",))
+            pilot=c.execute("SELECT id FROM schools WHERE name=?",("Greenwood Public School (Pilot)",)).fetchone()['id']
+            for name,price in [('School shirt',450),('School trousers',550),('School skirt',500),('Sports T-shirt',350)]:
+                c.execute("INSERT INTO products(school,name,price,stock) VALUES(?,?,?,?)",(pilot,name,price,150))
+            products=c.execute("SELECT id FROM products WHERE school=? ORDER BY id",(pilot,)).fetchall()
+            for i in range(1,51):
+                login="GW%03d"%i
+                uid=c.execute("INSERT INTO users(school,role,login,pw) VALUES(?,'student',?,?)",(pilot,login,hashpw(secrets.token_urlsafe(32)))).lastrowid
+                c.execute("INSERT INTO student_profiles(user,display_name,class_name) VALUES(?,?,?)",(uid,"Pilot Student %02d"%i,str(5+(i-1)//10)+" A"))
+                for j,product in enumerate(products):
+                    c.execute("INSERT INTO student_sizes(user,product,size) VALUES(?,?,?)",(uid,product['id'],['XS','S','M','L','XL'][(i+j)%5]))
+            print("Greenwood pilot seeded: 50 fictional students, 4 products",flush=True)
 def phone_number(value):
     p=re.sub(r'[\s()-]','',value)
     if re.fullmatch(r'[6-9][0-9]{9}',p): p='+91'+p
