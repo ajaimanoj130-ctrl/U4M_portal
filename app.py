@@ -257,6 +257,9 @@ def app(env,start):
                     qty=int(d['qty']); size=d['size']; prod=c.execute('SELECT * FROM products WHERE id=? AND school=?',(int(d['product']),school)).fetchone()
                     if not prod or qty<1 or qty>prod['stock'] or size not in ['XS','S','M','L','XL','XXL']: raise ValueError()
                     c.execute('INSERT INTO cart_items VALUES(?,?,?,?) ON CONFLICT(user,product,size) DO UPDATE SET qty=excluded.qty',(u['id'],prod['id'],size,qty))
+                    if env.get('HTTP_X_U4M_CART')=='1':
+                        c.commit()
+                        return send(b'cart-added')
                     return redirect('/portal?view=catalogue&added=1')
                 elif path=='/ticket' and role=='student': c.execute('INSERT INTO tickets(user,school,message) VALUES(?,?,?)',(u['id'],school,d['message'][:1000]))
                 elif path=='/confirm' and role=='school': c.execute("UPDATE orders SET status='Confirmed' WHERE id=? AND school=? AND status='Pending'",(int(d['id']),school))
@@ -571,6 +574,26 @@ def app(env,start):
             if view=='catalogue':
                 if urllib.parse.parse_qs(env.get('QUERY_STRING','')).get('added')==['1']:
                     body+='<style>.carttoast{position:fixed;top:90px;right:20px;z-index:1000;display:flex;align-items:center;gap:12px;background:#fff;color:#30204d;border:1px solid #d9e8dd;border-left:4px solid #25834c;border-radius:12px;padding:14px 18px;box-shadow:0 8px 30px #30204d22;max-width:calc(100vw - 40px);box-sizing:border-box}.carttoast a{color:#5942ac;font-weight:700}.carttoast button{background:none!important;color:#65567d!important;border:0;padding:4px!important;min-width:24px;cursor:pointer}@media(max-width:600px){.carttoast{top:75px;right:12px;max-width:calc(100vw - 24px);font-size:13px}}</style><div class="carttoast" id="carttoast" role="status"><span aria-hidden="true" style="color:#25834c;font-size:20px">✓</span><strong>Added to your cart!</strong><a href="/portal?view=cart">View cart</a><button type="button" aria-label="Dismiss notification" onclick="this.parentElement.remove()">×</button></div><script>const toast=document.getElementById("carttoast");setTimeout(function(){if(toast)toast.remove()},4500);if(window.history.replaceState){const url=new URL(window.location.href);url.searchParams.delete("added");window.history.replaceState(null,"",url.toString())}</script>'
+                body+="""<style>.carttoast{position:fixed;top:90px;right:20px;z-index:1000;display:flex;align-items:center;gap:12px;background:white;color:#30204d;border:1px solid #d9e8dd;border-left:4px solid #25834c;border-radius:12px;padding:14px 18px;box-shadow:0 8px 30px #30204d22;max-width:calc(100vw - 40px);box-sizing:border-box}.carttoast a{color:#5942ac;font-weight:700}.carttoast button{background:none;color:#65567d;border:0;cursor:pointer}</style><script>
+(function(){
+let timer;
+function notify(ok,message){
+const old=document.getElementById('carttoast');if(old)old.remove();
+const toast=document.createElement('div');toast.id='carttoast';toast.className='carttoast';toast.setAttribute('role',ok?'status':'alert');
+const label=document.createElement('strong');label.textContent=message;toast.append(label);
+if(ok){const link=document.createElement('a');link.href='/portal?view=cart';link.textContent='View cart';toast.append(link);}
+const close=document.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label','Dismiss notification');close.onclick=()=>toast.remove();toast.append(close);document.body.append(toast);
+clearTimeout(timer);timer=setTimeout(()=>toast.remove(),4500);
+}
+document.addEventListener('submit',async function(event){
+const form=event.target;if(!form.matches('#catalogue form[action="/order"]'))return;
+event.preventDefault();const button=form.querySelector('button');if(button.disabled)return;button.disabled=true;
+try{const response=await fetch('/order',{method:'POST',body:new URLSearchParams(new FormData(form)),headers:{'X-U4M-Cart':'1'},credentials:'same-origin',redirect:'error'});if(!response.ok||await response.text()!=='cart-added')throw Error();notify(true,'Added to your cart!');}
+catch(error){notify(false,'Unable to confirm addition. Check your cart or try again.');}
+finally{button.disabled=false;}
+});
+})();
+</script>"""
                 next_view='cart'
                 next_label='View shopping cart'
                 body+='<div class="shopnext"><a href="/portal?view='+next_view+'">'+next_label+' →</a></div>'
