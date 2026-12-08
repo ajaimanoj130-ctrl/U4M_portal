@@ -221,7 +221,7 @@ def app(env,start):
                     c.commit()
                     options={'key':os.getenv('RAZORPAY_KEY_ID',''),'amount':amount,'currency':'INR','name':'U4M (TEST MODE)','order_id':gid,'description':'Uniform order '+str(oid)}
                     if not options['key'].startswith('rzp_test_'): raise ValueError()
-                    checkout=PAY_STYLE+'<main class="payjourney">'+ordering_guide(3)+'<div class="paylayout"><section class="paypanel"><span class="paytag">TEST MODE</span><h2>Secure checkout</h2><p>Complete your uniform order with Razorpay. Choose your preferred payment method in the secure checkout window.</p><div class="paymethods"><span>UPI</span><span>Cards</span><span>Net banking</span></div><button id="pay">Pay securely · ₹'+e(order['total'])+'</button><p id="paymessage" role="status">No real money will be collected.</p><a class="payback" href="/portal?view=orders">← Back to my orders</a></section><aside class="paypanel"><span class="paytag">ORDER SUMMARY</span><h2>Order #'+e(oid)+'</h2><p>Quantity: '+e(order['qty'])+' · Size: '+e(order['size'])+'</p><hr><p>Total payable</p><div class="paytotal">₹'+e(order['total'])+'</div><p>Payment processed by Razorpay. Your order is confirmed only after verification.</p></aside></div></main><form id="verify" method="post" action="/razorpay-verify"><input type="hidden" name="csrf" value="'+e(u['csrf'])+'"><input type="hidden" name="id" value="'+e(oid)+'"><input type="hidden" name="payment"><input type="hidden" name="signature"></form><script src="https://checkout.razorpay.com/v1/checkout.js"></script><script>const opts='+json.dumps(options).replace('<','\\u003c')+';opts.handler=function(r){const f=document.getElementById("verify");f.elements.payment.value=r.razorpay_payment_id;f.elements.signature.value=r.razorpay_signature;f.submit()};opts.modal={ondismiss:function(){document.getElementById("paymessage").textContent="Checkout closed. You can try again."}};document.getElementById("pay").onclick=function(){if(typeof Razorpay==="undefined"){document.getElementById("paymessage").textContent="Checkout could not load. Please refresh and retry.";return}const r=new Razorpay(opts);r.on("payment.failed",function(){document.getElementById("paymessage").textContent="Payment unsuccessful. Please try again."});r.open()};</script>'
+                    checkout=PAY_STYLE+'<main class="payjourney">'+ordering_guide(3)+'<div class="paylayout"><section class="paypanel"><span class="paytag">TEST MODE</span><h2>Secure checkout</h2><p>Complete your uniform order with Razorpay. Choose your preferred payment method in the secure checkout window.</p><div class="paymethods"><span>UPI</span><span>Cards</span><span>Net banking</span></div><button id="pay">Pay securely · ₹'+e(order['total'])+'</button><p id="paymessage" role="status">No real money will be collected.</p><a class="payback" href="/portal?view=payment">← Back to payment</a></section><aside class="paypanel"><span class="paytag">ORDER SUMMARY</span><h2>Order #'+e(oid)+'</h2><p>Quantity: '+e(order['qty'])+' · Size: '+e(order['size'])+'</p><hr><p>Total payable</p><div class="paytotal">₹'+e(order['total'])+'</div><p>Payment processed by Razorpay. Your order is confirmed only after verification.</p></aside></div></main><form id="verify" method="post" action="/razorpay-verify"><input type="hidden" name="csrf" value="'+e(u['csrf'])+'"><input type="hidden" name="id" value="'+e(oid)+'"><input type="hidden" name="payment"><input type="hidden" name="signature"></form><script src="https://checkout.razorpay.com/v1/checkout.js"></script><script>const opts='+json.dumps(options).replace('<','\\u003c')+';opts.handler=function(r){const f=document.getElementById("verify");f.elements.payment.value=r.razorpay_payment_id;f.elements.signature.value=r.razorpay_signature;f.submit()};opts.modal={ondismiss:function(){document.getElementById("paymessage").textContent="Checkout closed. You can try again."}};document.getElementById("pay").onclick=function(){if(typeof Razorpay==="undefined"){document.getElementById("paymessage").textContent="Checkout could not load. Please refresh and retry.";return}const r=new Razorpay(opts);r.on("payment.failed",function(){document.getElementById("paymessage").textContent="Payment unsuccessful. Please try again."});r.open()};</script>'
                     return send(page(checkout))
                 elif path=='/razorpay-verify' and role=='student':
                     c.execute('BEGIN IMMEDIATE')
@@ -243,7 +243,7 @@ def app(env,start):
                         if order['status']!='Pending': raise ValueError()
                         c.execute('INSERT INTO payment_receipts VALUES(?,?,?,?)',(oid,pid,order['total'],u['id']))
                         c.execute("UPDATE orders SET status='Confirmed' WHERE id=?",(oid,))
-                    return redirect('/portal?view=orders')
+                    return redirect('/portal?view=payment' if c.execute("SELECT 1 FROM orders WHERE user=? AND status='Pending' LIMIT 1",(u['id'],)).fetchone() else '/portal?view=confirmation')
                 elif path=='/checkout' and role=='student':
                     c.execute('BEGIN IMMEDIATE')
                     items=c.execute('SELECT cart_items.*,products.price,products.stock,products.school FROM cart_items JOIN products ON products.id=cart_items.product WHERE cart_items.user=?',(u['id'],)).fetchall()
@@ -349,7 +349,7 @@ def app(env,start):
                     if min(price,stock)<0 or not c.execute('SELECT 1 FROM schools WHERE id=?',(target,)).fetchone(): raise ValueError()
                     c.execute('INSERT INTO products(school,name,price,stock) VALUES(?,?,?,?)',(target,d['name'],price,stock))
                 else: return send(page('Access denied'),'403 Forbidden')
-                return redirect('/portal?tab='+('products' if path in ['/product','/product-edit'] else 'orders' if path in ['/admin-status','/record-payment','/shipment','/deliver'] else 'students') if role=='admin' else '/portal?view='+({'/order':'catalogue','/cart-remove':'cart','/checkout':'orders','/ticket':'support'}.get(path,'profile')) if role=='student' else '/portal')
+                return redirect('/portal?tab='+('products' if path in ['/product','/product-edit'] else 'orders' if path in ['/admin-status','/record-payment','/shipment','/deliver'] else 'students') if role=='admin' else '/portal?view='+({'/order':'catalogue','/cart-remove':'cart','/checkout':'payment','/ticket':'support'}.get(path,'profile')) if role=='student' else '/portal')
             except (ValueError,KeyError,TypeError,csv.Error,sqlite3.IntegrityError):
                 c.rollback()
                 if path=='/enquiry': return send(page('<h2>Please check your enquiry details.</h2><a href="/company/contact">Return to enquiry form</a>'),'400 Bad Request')
@@ -422,15 +422,23 @@ def app(env,start):
                 picture='<div class="productphoto"><img referrerpolicy="no-referrer" src="'+e(photo)+'" alt="'+e(item['name'])+' reference photograph"><small>Demo reference photo</small></div>' if photo and institution.lower()=='model school' else ''
                 body+='<div class="cartline">'+(picture or '<div class="cartplaceholder">Uniform photo unavailable</div>')+'<h3>'+e(item['name'])+'</h3><p><strong>₹'+e(item['price'])+'</strong> each</p><p>Size: '+e(item['size'])+' · Qty: '+e(item['qty'])+'</p><p>Subtotal: ₹'+e(item['qty']*item['price'])+'</p>'+form('/cart-remove','<input type="hidden" name="product" value="'+e(item['product'])+'"><input type="hidden" name="size" value="'+e(item['size'])+'">',csrf).replace('<button>Submit</button>','<button>Remove item</button>')+'</div>'
             if not cart: body+='<p>Your cart is empty.</p>'
+            if c.execute("SELECT 1 FROM orders WHERE user=? AND status='Pending' LIMIT 1",(u['id'],)).fetchone(): body+='<p><a href="/portal?view=payment">Resume outstanding payment →</a></p>'
             body+='</div></div>'
             if cart: body+=PAY_STYLE+'<aside class="paypanel paycart"><span class="paytag">ORDER SUMMARY</span><p>'+e(sum(i['qty'] for i in cart))+' item(s) in your cart</p><h3>Total payable</h3><div class="paytotal">₹'+e(total)+'</div>'+form('/checkout','',csrf).replace('<button>Submit</button>','<button>Continue to payment →</button>')+'<p>Test checkout · No real money collected. Payment is currently per order item.</p></aside>'
             body+='</div>'
-            body+='</section><section class="shopsection" id="orders"><h2>My orders and delivery tracking</h2>'+table(c.execute('SELECT shipment_details.order_id,carrier,tracking,orders.status FROM shipment_details JOIN orders ON orders.id=shipment_details.order_id WHERE orders.user=?',(u['id'],)),['order_id','carrier','tracking','status'])
+            body+='</section><section class="shopsection" id="payment"><h2>Complete your payment</h2><p>Pay for each uniform below. Orders are confirmed only after payment verification.</p>'
             for pending in c.execute("SELECT * FROM orders WHERE user=? AND status='Pending' AND id NOT IN (SELECT order_id FROM payment_receipts)",(u['id'],)):
                 body+=PAY_STYLE+'<div class="payaction"><div><small>AWAITING PAYMENT · Order #'+e(pending['id'])+'</small><strong>₹'+e(pending['total'])+'</strong></div>'+form('/razorpay-start','<input type="hidden" name="id" value="'+e(pending['id'])+'">',csrf).replace('<button>Submit</button>','<button>Pay now →</button>')+'</div>'
-            body+='<h2>Orders</h2>'+table(c.execute('SELECT * FROM orders WHERE user=?',(u['id'],)),fields)+'</section><section class="shopsection" id="support"><h2>Replacement or support request</h2>'+form('/ticket','<textarea required name="message" placeholder="Describe the issue"></textarea>',csrf)+table(c.execute('SELECT * FROM tickets WHERE user=?',(u['id'],)),['id','message','status'])
+            if not c.execute("SELECT 1 FROM orders WHERE user=? AND status='Pending' LIMIT 1",(u['id'],)).fetchone():
+                body+='<p>No outstanding payments.</p><a href="/portal?view=cart">Return to shopping cart</a>'
+            body+='</section><section class="shopsection" id="confirmation"><h2>Payment confirmation</h2>'
+            if c.execute("SELECT 1 FROM payment_receipts JOIN orders ON orders.id=payment_receipts.order_id WHERE orders.user=? LIMIT 1",(u['id'],)).fetchone():
+                body+='<p>Your verified payment has been recorded. You can track confirmed orders separately.</p><a href="/portal?view=orders">View confirmed orders</a>'
+            else: body+='<p>No verified payment yet.</p><a href="/portal?view=payment">Continue to payment</a>'
+            body+='</section><section class="shopsection" id="orders"><h2>My orders and delivery tracking</h2>'+table(c.execute("SELECT shipment_details.order_id,carrier,tracking,orders.status FROM shipment_details JOIN orders ON orders.id=shipment_details.order_id WHERE orders.user=? AND orders.status NOT IN ('Pending','Cancelled')",(u['id'],)),['order_id','carrier','tracking','status'])
+            body+='<h2>Orders</h2>'+table(c.execute("SELECT * FROM orders WHERE user=? AND status NOT IN ('Pending','Cancelled')",(u['id'],)),fields)+'</section><section class="shopsection" id="support"><h2>Replacement or support request</h2>'+form('/ticket','<textarea required name="message" placeholder="Describe the issue"></textarea>',csrf)+table(c.execute('SELECT * FROM tickets WHERE user=?',(u['id'],)),['id','message','status'])
             body+='</section>'
-            views=['profile','catalogue','cart','orders','support']
+            views=['profile','catalogue','cart','payment','confirmation','orders','support']
             view=urllib.parse.parse_qs(env.get('QUERY_STRING','')).get('view',['profile'])[0]
             if view not in views: view='profile'
             hero_start=body.index('<div class="shophero">')
@@ -440,15 +448,9 @@ def app(env,start):
             for key in views:
                 body=body.replace('href="#'+key+'"','href="/portal?view='+key+'"')
             body=body.replace('href="/portal?view='+view+'"','aria-current="page" href="/portal?view='+view+'"',1)
-            if view in ['catalogue','cart']:
+            if view in ['catalogue','cart','payment','confirmation']:
                 marker='<section class="shopsection" id="profile">'
                 body=body.replace(marker,ordering_guide(views.index(view))+marker,1)
-            if view=='orders':
-                pending_payment=c.execute("SELECT 1 FROM orders WHERE user=? AND status='Pending' LIMIT 1",(u['id'],)).fetchone()
-                confirmed_payment=c.execute("SELECT 1 FROM payment_receipts JOIN orders ON orders.id=payment_receipts.order_id WHERE orders.user=? LIMIT 1",(u['id'],)).fetchone()
-                if pending_payment or confirmed_payment:
-                    marker='<section class="shopsection" id="profile">'
-                    body=body.replace(marker,ordering_guide(3 if pending_payment else 4)+marker,1)
             if view=='catalogue':
                 body=body.replace('<section class="shopsection" id="catalogue">','<section class="shopsection" id="catalogue">'+hero.replace('href="#catalogue"','href="/portal?view=cart"').replace('Shop the collection','View shopping cart'),1)
             for key in views:
