@@ -433,7 +433,6 @@ def app(env,start):
                 picture='<div class="productphoto"><img referrerpolicy="no-referrer" src="'+e(photo)+'" alt="'+e(item['name'])+' reference photograph"><small>Demo reference photo</small></div>' if photo and institution.lower()=='model school' else ''
                 body+='<div class="cartline">'+(picture or '<div class="cartplaceholder">Uniform photo unavailable</div>')+'<h3>'+e(item['name'])+'</h3><p><strong>₹'+e(item['price'])+'</strong> each</p><p>Size: '+e(item['size'])+' · Qty: '+e(item['qty'])+'</p><p>Subtotal: ₹'+e(item['qty']*item['price'])+'</p>'+form('/cart-remove','<input type="hidden" name="product" value="'+e(item['product'])+'"><input type="hidden" name="size" value="'+e(item['size'])+'">',csrf).replace('<button>Submit</button>','<button>Remove item</button>')+'</div>'
             if not cart: body+='<p>Your cart is empty.</p>'
-            if c.execute("SELECT 1 FROM orders WHERE user=? AND status='Pending' LIMIT 1",(u['id'],)).fetchone(): body+='<p><a href="/portal?view=payment">Resume outstanding payment →</a></p>'
             body+='</div></div>'
             if cart: body+=PAY_STYLE+'<aside class="paypanel paycart"><span class="paytag">ORDER SUMMARY</span><p>'+e(sum(i['qty'] for i in cart))+' item(s) in your cart</p><h3>Total payable</h3><div class="paytotal">₹'+e(total)+'</div>'+form('/checkout','',csrf).replace('<button>Submit</button>','<button>Continue to payment →</button>')+'<p>Test checkout · No real money collected. Payment is currently per order item.</p></aside>'
             body+='</div>'
