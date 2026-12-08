@@ -367,6 +367,22 @@ def app(env,start):
             choices=''.join(f'<option value="{e(x["name"])}" data-id="{x["id"]}"></option>' for x in schools)
             return send(page("""<style>.myu{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center;padding:clamp(24px,6vw,80px);min-height:65vh;background:linear-gradient(135deg,#fff,#e8dfff);border-radius:28px;color:#282044}.myu h1{font-size:clamp(48px,7vw,90px);color:#5942ac}.myu .panel{background:white;padding:32px;border-radius:24px;box-shadow:0 20px 60px #5744a526}.myu label{display:block;margin:16px 0 8px;font-weight:600}.myu input,.myu button{box-sizing:border-box;width:100%;padding:15px;border-radius:12px}.myu input{border:1px solid #c9c0e4;background:#faf9ff}.myu button{margin-top:20px;background:#6248c7;color:white;border:0;cursor:pointer}.myu input:focus{outline:2px solid #7562db}@media(max-width:700px){.myu{grid-template-columns:1fr}}</style><section class="myu"><div><small>YOUR UNIFORM PORTAL</small><h1>My U4M</h1><p>Uniforms that care. Your uniform orders and support in one place.</p></div><div class="panel"><h2>Welcome to My U4M</h2><p>Demo only — do not use real student data.</p><form method="post" action="/gr-login" id="myu-form"><label for="inst">Your Institution</label><div style="display:flex;gap:8px;align-items:center"><input id="inst" list="institutions" required placeholder="Search your institution" autocomplete="off"><button type="button" id="institution-toggle" aria-label="Browse institutions" aria-expanded="false" style="width:48px;flex:0 0 48px;margin:0;padding:15px 0">▼</button></div><div id="institution-menu" hidden style="max-height:220px;overflow:auto;border:1px solid #d8d2e8;border-radius:12px;margin-top:6px;background:white"></div><datalist id="institutions">"""+choices+"""</datalist><input type="hidden" name="school" id="school"><label for="unique">Your GR Number</label><input id="unique" name="login" required placeholder="Enter your GR number"><button>Sign In →</button></form></div></section><script>const f=document.getElementById('myu-form'),i=document.getElementById('inst');const toggle=document.getElementById('institution-toggle'),menu=document.getElementById('institution-menu');for(const o of document.querySelectorAll('#institutions option')){const b=document.createElement('button');b.type='button';b.textContent=o.value;b.style.cssText='display:block;text-align:left;margin:0;border-radius:0;background:white;color:#282044;padding:12px';b.addEventListener('click',()=>{i.value=o.value;i.setCustomValidity('');menu.hidden=true;toggle.setAttribute('aria-expanded','false');i.focus()});menu.appendChild(b)}if(!menu.children.length)menu.textContent='No institutions registered yet';toggle.addEventListener('click',()=>{menu.hidden=!menu.hidden;toggle.setAttribute('aria-expanded',String(!menu.hidden))});i.addEventListener('input',()=>i.setCustomValidity(''));f.addEventListener('submit',ev=>{const m=Array.from(document.querySelectorAll('#institutions option')).find(o=>o.value===i.value);if(!m){ev.preventDefault();i.setCustomValidity('Select a registered institution');i.reportValidity();return}document.getElementById('school').value=m.dataset.id;});</script>"""))
         csrf=u['csrf']; role=u['role']; school=u['school']
+        if path=='/receipt' and method=='GET' and role in ('admin','student'):
+            raw=urllib.parse.parse_qs(env.get('QUERY_STRING','')).get('id',[''])[0]
+            if not raw.isdigit(): return send(page('Receipt not found'),'404 Not Found')
+            q="SELECT orders.id,orders.user AS customer_id,schools.name AS institution,users.login AS gr_number,COALESCE(student_profiles.display_name,users.login) AS student,products.name AS product,orders.size,orders.qty,orders.total,payment_receipts.amount,payment_receipts.reference FROM orders JOIN schools ON schools.id=orders.school JOIN users ON users.id=orders.user JOIN products ON products.id=orders.product LEFT JOIN student_profiles ON student_profiles.user=users.id JOIN payment_receipts ON payment_receipts.order_id=orders.id"
+            first=c.execute(q+" WHERE orders.id=?"+(" AND orders.user=?" if role=='student' else ''),(int(raw),u['id']) if role=='student' else (int(raw),)).fetchone()
+            if not first or first['amount']<first['total']: return send(page('Receipt not found'),'404 Not Found')
+            match=re.fullmatch(r'(pay_[A-Za-z0-9]+):'+str(first['id']),first['reference'])
+            items=[first]
+            if match:
+                candidates=c.execute(q+" WHERE orders.user=? AND payment_receipts.reference LIKE ?",(first['customer_id'],match.group(1)+':%')).fetchall()
+                items=[x for x in candidates if x['reference']==match.group(1)+':'+str(x['id'])]
+            if not items or any(x['amount']<x['total'] for x in items): return send(page('Receipt unavailable'),'404 Not Found')
+            group='U4M-'+str(min(x['id'] for x in items))
+            body='<h1>U4M | Payment receipt</h1><p>DEMO / TEST ENVIRONMENT — not a tax invoice or proof of real payment.</p><h2>'+e(group)+'</h2><p>Institution: '+e(first['institution'])+'<br>Student: '+e(first['student'])+'<br>GR: '+e(first['gr_number'])+'</p>'+table(items,['id','product','size','qty','total','amount'])+'<h2>Recorded payment: INR '+e(sum(x['amount'] for x in items))+'</h2><p>Reference: '+e(match.group(1) if match else first['reference'])+'</p><p>Open this file in your browser and print or save as PDF.</p>'
+            data=('<!doctype html><html><head><meta charset="utf-8"><title>'+group+'</title><style>body{font:16px Arial;max-width:800px;margin:40px auto;padding:20px;color:#39276b}table{border-collapse:collapse;width:100%}td,th{padding:10px;border:1px solid #ddd;text-align:left}</style></head><body>'+body+'</body></html>').encode('utf-8')
+            return send(data,headers=[('Content-Disposition','attachment; filename="'+group+'-receipt.html"')])
         body='<h1>'+e(role.title())+' dashboard</h1>'+form('/logout','Sign out ',csrf)
         if role=='admin' and method=='GET' and path=='/admin-export':
             params=urllib.parse.parse_qs(env.get('QUERY_STRING',''))
@@ -448,6 +464,7 @@ def app(env,start):
                     status=next(iter(statuses)) if len(statuses)==1 else ('Partially ready' if statuses <= {'Confirmed','In production','Ready'} and 'Ready' in statuses else 'Mixed: '+', '.join(sorted(statuses)))
                     body+='<details style="border:1px solid #e4def1;border-radius:14px;padding:16px"><summary style="cursor:pointer;font-weight:700">'+e(group_id)+' · '+e(first['institution'])+' · '+e(first['student'])+' · GR '+e(first['gr_number'])+' · '+e(sum(x['qty'] for x in items))+' units · ₹'+e(total)+' · '+e(payment)+' · '+e(status)+'</summary>'
                     body+=table(items,['id','product','size','qty','total','payment','status'])
+                    if payment=='Paid': body+='<p><a href="/receipt?id='+e(first['id'])+'">Download receipt</a></p>'
                     for item in items:
                         if item['status']!='Cancelled':
                             body+=form('/admin-status','<input type="hidden" name="id" value="'+e(item['id'])+'"><label>Item '+e(item['id'])+' · '+e(item['product'])+'<select name="status">'+''.join('<option'+(' selected' if x==item['status'] else '')+'>'+x+'</option>' for x in ['Confirmed','In production','Ready','Dispatched','Delivered'])+'</select></label>',csrf).replace('<button>Submit</button>','<button>Update item</button>')
@@ -503,6 +520,16 @@ def app(env,start):
             body+='</section><section class="shopsection" id="orders"><h2>My orders and delivery tracking</h2>'+table(c.execute("SELECT shipment_details.order_id,carrier,tracking,orders.status FROM shipment_details JOIN orders ON orders.id=shipment_details.order_id WHERE orders.user=? AND orders.status NOT IN ('Pending','Cancelled')",(u['id'],)),['order_id','carrier','tracking','status'])
             body+='<h2>Orders</h2>'+table(c.execute("SELECT * FROM orders WHERE user=? AND status NOT IN ('Pending','Cancelled')",(u['id'],)),fields)+'</section><section class="shopsection" id="support"><h2>Replacement or support request</h2>'+form('/ticket','<textarea required name="message" placeholder="Describe the issue"></textarea>',csrf)+table(c.execute('SELECT * FROM tickets WHERE user=?',(u['id'],)),['id','message','status'])
             body+='</section>'
+            receipts=c.execute("SELECT orders.id,payment_receipts.reference FROM orders JOIN payment_receipts ON payment_receipts.order_id=orders.id WHERE orders.user=? AND payment_receipts.amount>=orders.total ORDER BY orders.id",(u['id'],)).fetchall()
+            seen=set()
+            links='<h3>Payment receipts</h3>'
+            for receipt in receipts:
+                m=re.fullmatch(r'(pay_[A-Za-z0-9]+):'+str(receipt['id']),receipt['reference'])
+                key=m.group(1) if m else str(receipt['id'])
+                if key not in seen:
+                    seen.add(key)
+                    links+='<p><a href="/receipt?id='+e(receipt['id'])+'">Download U4M-'+e(receipt['id'])+' receipt</a></p>'
+            if receipts: body=body.replace('<h2>My orders and delivery tracking</h2>','<h2>My orders and delivery tracking</h2>'+links,1)
             views=['profile','catalogue','cart','payment','confirmation','orders','support']
             view=urllib.parse.parse_qs(env.get('QUERY_STRING','')).get('view',['profile'])[0]
             if view not in views: view='profile'
