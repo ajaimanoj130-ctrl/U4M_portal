@@ -380,9 +380,26 @@ def app(env,start):
                 items=[x for x in candidates if x['reference']==match.group(1)+':'+str(x['id'])]
             if not items or any(x['amount']<x['total'] for x in items): return send(page('Receipt unavailable'),'404 Not Found')
             group='U4M-'+str(min(x['id'] for x in items))
-            body='<h1>U4M | Payment receipt</h1><p>DEMO / TEST ENVIRONMENT — not a tax invoice or proof of real payment.</p><h2>'+e(group)+'</h2><p>Institution: '+e(first['institution'])+'<br>Student: '+e(first['student'])+'<br>GR: '+e(first['gr_number'])+'</p>'+table(items,['id','product','size','qty','total','amount'])+'<h2>Recorded payment: INR '+e(sum(x['amount'] for x in items))+'</h2><p>Reference: '+e(match.group(1) if match else first['reference'])+'</p><p>Open this file in your browser and print or save as PDF.</p>'
-            data=('<!doctype html><html><head><meta charset="utf-8"><title>'+group+'</title><style>body{font:16px Arial;max-width:800px;margin:40px auto;padding:20px;color:#39276b}table{border-collapse:collapse;width:100%}td,th{padding:10px;border:1px solid #ddd;text-align:left}</style></head><body>'+body+'</body></html>').encode('utf-8')
-            return send(data,headers=[('Content-Disposition','attachment; filename="'+group+'-receipt.html"')])
+            from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+            from reportlab.lib.styles import getSampleStyleSheet
+            from reportlab.lib import colors
+            from reportlab.lib.pagesizes import A4
+            from xml.sax.saxutils import escape
+            out=io.BytesIO()
+            styles=getSampleStyleSheet()
+            def p(value, style='BodyText'):
+                return Paragraph(escape(str(value)),styles[style])
+            story=[p('U4M','Title'),p('Uniforms that care'),Spacer(1,12),p('Payment receipt | '+group,'Heading1'),p('DEMO / TEST ENVIRONMENT - not a tax invoice or proof of real payment.'),Spacer(1,12),p('Institution: '+str(first['institution'])),p('Student: '+str(first['student'])),p('GR: '+str(first['gr_number'])),Spacer(1,12)]
+            rows=[[p(v) for v in ('Order','Uniform','Size','Qty','Total INR','Paid INR')]]
+            for x in sorted(items,key=lambda x:x['id']):
+                rows.append([p(x[k]) for k in ('id','product','size','qty','total','amount')])
+            t=Table(rows,colWidths=[48,158,48,38,75,75],repeatRows=1,hAlign='LEFT')
+            t.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),colors.HexColor('#E8DFFF')),('ROWBACKGROUNDS',(0,1),(-1,-1),[colors.white,colors.HexColor('#F7F5FC')]),('VALIGN',(0,0),(-1,-1),'TOP'),('BOTTOMPADDING',(0,0),(-1,-1),8),('TOPPADDING',(0,0),(-1,-1),8)]))
+            story.extend([t,Spacer(1,16),p('Recorded payment: INR '+str(sum(x['amount'] for x in items)),'Heading2'),p('Status: Payment recorded'),p('Reference: '+str(match.group(1) if match else first['reference']))])
+            SimpleDocTemplate(out,pagesize=A4,rightMargin=48,leftMargin=48,topMargin=48,bottomMargin=48,title=group+' payment receipt',author='U4M').build(story)
+            data=out.getvalue()
+            start('200 OK',[('Content-Type','application/pdf'),('Content-Disposition','attachment; filename="'+group+'-receipt.pdf"'),('Content-Length',str(len(data))),('Cache-Control','no-store'),('X-Content-Type-Options','nosniff')])
+            return [data]
         body='<h1>'+e(role.title())+' dashboard</h1>'+form('/logout','Sign out ',csrf)
         if role=='admin' and method=='GET' and path=='/admin-export':
             params=urllib.parse.parse_qs(env.get('QUERY_STRING',''))
