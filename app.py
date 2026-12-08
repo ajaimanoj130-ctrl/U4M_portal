@@ -75,6 +75,7 @@ def init():
         CREATE TABLE IF NOT EXISTS tickets(id INTEGER PRIMARY KEY,user INTEGER,school INTEGER,message TEXT,status TEXT DEFAULT 'Open');
         CREATE TABLE IF NOT EXISTS student_profiles(user INTEGER PRIMARY KEY REFERENCES users(id), display_name TEXT NOT NULL, class_name TEXT NOT NULL DEFAULT '');
         CREATE TABLE IF NOT EXISTS shipment_details(order_id INTEGER PRIMARY KEY, carrier TEXT NOT NULL, tracking TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS razorpay_orders(order_id INTEGER PRIMARY KEY, gateway_id TEXT UNIQUE NOT NULL, amount INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS payment_receipts(order_id INTEGER PRIMARY KEY, reference TEXT UNIQUE NOT NULL, amount INTEGER NOT NULL, recorded_by INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS cart_items(user INTEGER NOT NULL, product INTEGER NOT NULL, size TEXT NOT NULL, qty INTEGER NOT NULL, PRIMARY KEY(user,product,size));
         CREATE TABLE IF NOT EXISTS student_phones(user INTEGER PRIMARY KEY REFERENCES users(id), phone TEXT NOT NULL);
@@ -120,6 +121,16 @@ def table(rows,fields):
     return '<div class="scroll"><table><tr>'+''.join('<th>'+e(f.title())+'</th>' for f in fields)+'</tr>'+''.join('<tr>'+''.join('<td>'+e(r[f])+'</td>' for f in fields)+'</tr>' for r in rows)+'</table></div>'
 def page(body):
     return ('<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>U4M | Uniforms that care</title><link rel="stylesheet" href="/style.css"><header><a href="/" style="text-decoration:none"><span class="u4m-wordmark" style="color:'+('#fff' if 'home-video' in body else '#111')+';font-size:32px;font-weight:800;letter-spacing:-2px;display:block;background:transparent">U4M</span></a><nav><a href="/">Home</a>'+NAV+'</nav></header><main>'+body+'</main><footer>U4M · Uniforms that care</footer></html>').encode()
+def razorpay_api(path, payload=None):
+    key=os.getenv('RAZORPAY_KEY_ID','')
+    secret=os.getenv('RAZORPAY_KEY_SECRET','')
+    if not key.startswith('rzp_test_') or not secret: raise ValueError('Test gateway not configured')
+    auth=base64.b64encode((key+':'+secret).encode()).decode()
+    req=urllib.request.Request('https://api.razorpay.com/v1/'+path, data=json.dumps(payload).encode() if payload is not None else None, headers={'Authorization':'Basic '+auth,'Content-Type':'application/json'})
+    try:
+        with urllib.request.urlopen(req,timeout=15) as response: return json.load(response)
+    except (OSError,ValueError): raise ValueError('Gateway unavailable')
+
 def app(env,start):
     import time
     path=env['PATH_INFO']; method=env['REQUEST_METHOD']
@@ -186,6 +197,46 @@ def app(env,start):
                     return redirect(headers=[('Set-Cookie','sid=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure')])
                 elif path=='/cart-remove' and role=='student':
                     c.execute('DELETE FROM cart_items WHERE user=? AND product=? AND size=?',(u['id'],int(d['product']),d['size']))
+                elif path=='/razorpay-start' and role=='student':
+                    c.execute('BEGIN IMMEDIATE')
+                    oid=int(d['id'])
+                    order=c.execute("SELECT * FROM orders WHERE id=? AND user=? AND status='Pending'",(oid,u['id'])).fetchone()
+                    if not order or order['total']<=0 or c.execute('SELECT 1 FROM payment_receipts WHERE order_id=?',(oid,)).fetchone(): raise ValueError()
+                    amount=order['total']*100
+                    existing=c.execute('SELECT * FROM razorpay_orders WHERE order_id=?',(oid,)).fetchone()
+                    if existing:
+                        if existing['amount']!=amount: raise ValueError()
+                        gid=existing['gateway_id']
+                    else:
+                        gateway=razorpay_api('orders',{'amount':amount,'currency':'INR','receipt':'u4m-'+str(oid)})
+                        gid=gateway['id']
+                        c.execute('INSERT INTO razorpay_orders VALUES(?,?,?)',(oid,gid,amount))
+                    c.commit()
+                    options={'key':os.getenv('RAZORPAY_KEY_ID',''),'amount':amount,'currency':'INR','name':'U4M (TEST MODE)','order_id':gid,'description':'Uniform order '+str(oid)}
+                    if not options['key'].startswith('rzp_test_'): raise ValueError()
+                    checkout='<h2>Test payment · ₹'+e(order['total'])+'</h2><p>No real payment will be collected.</p><button id="pay">Open Razorpay checkout</button><form id="verify" method="post" action="/razorpay-verify"><input type="hidden" name="csrf" value="'+e(u['csrf'])+'"><input type="hidden" name="id" value="'+e(oid)+'"><input type="hidden" name="payment"><input type="hidden" name="signature"></form><script src="https://checkout.razorpay.com/v1/checkout.js"></script><script>const opts='+json.dumps(options).replace('<','\\u003c')+';opts.handler=function(r){const f=document.getElementById("verify");f.elements.payment.value=r.razorpay_payment_id;f.elements.signature.value=r.razorpay_signature;f.submit()};document.getElementById("pay").onclick=function(){new Razorpay(opts).open()};</script><p><a href="/portal?view=orders">Return to orders / retry</a></p>'
+                    return send(page(checkout))
+                elif path=='/razorpay-verify' and role=='student':
+                    c.execute('BEGIN IMMEDIATE')
+                    oid=int(d['id']); pid=d['payment']; sig=d['signature']
+                    if not re.fullmatch(r'pay_[A-Za-z0-9]+',pid): raise ValueError()
+                    order=c.execute('SELECT * FROM orders WHERE id=? AND user=?',(oid,u['id'])).fetchone()
+                    gateway=c.execute('SELECT * FROM razorpay_orders WHERE order_id=?',(oid,)).fetchone()
+                    if not order or not gateway: raise ValueError()
+                    secret=os.getenv('RAZORPAY_KEY_SECRET','')
+                    if not secret: raise ValueError()
+                    expected=hmac.new(secret.encode(),(gateway['gateway_id']+'|'+pid).encode(),hashlib.sha256).hexdigest()
+                    if not hmac.compare_digest(expected,sig): raise ValueError()
+                    payment=razorpay_api('payments/'+pid)
+                    if payment.get('order_id')!=gateway['gateway_id'] or payment.get('amount')!=order['total']*100 or payment.get('currency')!='INR' or payment.get('status')!='captured': raise ValueError()
+                    receipt=c.execute('SELECT * FROM payment_receipts WHERE order_id=?',(oid,)).fetchone()
+                    if receipt:
+                        if receipt['reference']!=pid: raise ValueError()
+                    else:
+                        if order['status']!='Pending': raise ValueError()
+                        c.execute('INSERT INTO payment_receipts VALUES(?,?,?,?)',(oid,pid,order['total'],u['id']))
+                        c.execute("UPDATE orders SET status='Confirmed' WHERE id=?",(oid,))
+                    return redirect('/portal?view=orders')
                 elif path=='/checkout' and role=='student':
                     c.execute('BEGIN IMMEDIATE')
                     items=c.execute('SELECT cart_items.*,products.price,products.stock,products.school FROM cart_items JOIN products ON products.id=cart_items.product WHERE cart_items.user=?',(u['id'],)).fetchall()
@@ -330,7 +381,7 @@ def app(env,start):
                 body+='<details><summary>Edit product</summary>'+form('/product-edit',inp('product','Product ID','number')+inp('name','Product name')+inp('price','Price in INR','number')+inp('stock','Stock','number'),csrf)+'</details>'
             elif tab=='orders':
                 body+='<h2>Orders</h2>'+table(c.execute('SELECT * FROM orders ORDER BY id DESC'),['id','school','user','product','size','qty','total','status'])
-                body+='<h2 id="payments">Payment reconciliation</h2><p>Record only payments independently confirmed in your bank or payment provider account. Online gateway not connected.</p>'+form('/record-payment',inp('id','Order ID','number')+inp('amount','Received amount in INR','number')+inp('reference','Unique bank / payment reference'),csrf)
+                body+='<h2 id="payments">Payment reconciliation</h2><p>Record only payments independently confirmed in your bank or payment provider account. Razorpay test payments are recorded automatically after verification. Manual reconciliation remains available.</p>'+form('/record-payment',inp('id','Order ID','number')+inp('amount','Received amount in INR','number')+inp('reference','Unique bank / payment reference'),csrf)
                 body+=table(c.execute('SELECT order_id,reference,amount FROM payment_receipts ORDER BY order_id DESC'),['order_id','reference','amount'])
                 body+='<h2 id="shipments">Shipment tracking</h2>'+form('/shipment',inp('id','Order ID','number')+inp('carrier','Courier name')+inp('tracking','Tracking number'),csrf)+table(c.execute('SELECT * FROM shipment_details ORDER BY order_id DESC'),['order_id','carrier','tracking'])
                 body+='<h2 id="orders">Order fulfilment</h2>'+form('/admin-status',inp('id','Order ID','number')+'<select name="status">'+''.join('<option>'+x+'</option>' for x in ['Pending','Confirmed','In production','Ready','Dispatched','Delivered','Cancelled'])+'</select>',csrf)
@@ -360,9 +411,11 @@ def app(env,start):
             for item in cart:
                 total+=item['qty']*item['price']
                 body+='<div class="cartline"><p>'+e(item['name'])+' · '+e(item['size'])+' · '+e(item['qty'])+' × ₹'+e(item['price'])+'</p>'+form('/cart-remove','<input type="hidden" name="product" value="'+e(item['product'])+'"><input type="hidden" name="size" value="'+e(item['size'])+'">Remove item',csrf)+'</div>'
-            if cart: body+='<h3>Total: ₹'+e(total)+'</h3>'+form('/checkout','Place order — payment pending',csrf)
+            if cart: body+='<h3>Total: ₹'+e(total)+'</h3>'+form('/checkout','Place order — continue to test payment',csrf)
             else: body+='<p>Your cart is empty.</p>'
             body+='</section><section class="shopsection" id="orders"><h2>My orders and delivery tracking</h2>'+table(c.execute('SELECT shipment_details.order_id,carrier,tracking,orders.status FROM shipment_details JOIN orders ON orders.id=shipment_details.order_id WHERE orders.user=?',(u['id'],)),['order_id','carrier','tracking','status'])
+            for pending in c.execute("SELECT * FROM orders WHERE user=? AND status='Pending' AND id NOT IN (SELECT order_id FROM payment_receipts)",(u['id'],)):
+                body+='<p>Order #'+e(pending['id'])+' · ₹'+e(pending['total'])+'</p>'+form('/razorpay-start','<input type="hidden" name="id" value="'+e(pending['id'])+'">',csrf).replace('<button>Submit</button>','<button>Pay now (test)</button>')
             body+='<h2>Orders</h2>'+table(c.execute('SELECT * FROM orders WHERE user=?',(u['id'],)),fields)+'</section><section class="shopsection" id="support"><h2>Replacement or support request</h2>'+form('/ticket','<textarea required name="message" placeholder="Describe the issue"></textarea>',csrf)+table(c.execute('SELECT * FROM tickets WHERE user=?',(u['id'],)),['id','message','status'])
             body+='</section>'
             views=['profile','catalogue','cart','orders','support']
