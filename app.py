@@ -406,7 +406,29 @@ def app(env,start):
                 selected=urllib.parse.parse_qs(env.get('QUERY_STRING','')).get('institution',[''])[0]
                 selected=next((str(x['id']) for x in schools if str(x['id'])==selected),'')
                 body+='<h2>Orders</h2><form method="get" action="/portal"><input type="hidden" name="tab" value="orders"><label>School / institution<select name="institution"><option value="">All institutions</option>'+''.join('<option value="'+e(x['id'])+'"'+(' selected' if str(x['id'])==selected else '')+'>'+e(x['name'])+'</option>' for x in schools)+'</select></label><button>Show orders</button></form>'
-                body+=table(c.execute("SELECT orders.id,schools.name AS institution,COALESCE(student_profiles.display_name,users.login) AS student,users.login AS gr_number,products.name AS product,orders.size,orders.qty,orders.total,CASE WHEN COALESCE(payment_receipts.amount,0)>=orders.total AND payment_receipts.order_id IS NOT NULL THEN 'Paid' ELSE 'Not recorded' END AS payment,orders.status FROM orders JOIN schools ON schools.id=orders.school JOIN users ON users.id=orders.user LEFT JOIN student_profiles ON student_profiles.user=users.id JOIN products ON products.id=orders.product LEFT JOIN payment_receipts ON payment_receipts.order_id=orders.id"+(' WHERE orders.school=?' if selected else '')+' ORDER BY orders.id DESC',(int(selected),) if selected else ()),['id','institution','student','gr_number','product','size','qty','total','payment','status'])
+                rows=c.execute("SELECT orders.id,schools.name AS institution,COALESCE(student_profiles.display_name,users.login) AS student,users.login AS gr_number,products.name AS product,orders.size,orders.qty,orders.total,CASE WHEN COALESCE(payment_receipts.amount,0)>=orders.total AND payment_receipts.order_id IS NOT NULL THEN 'Paid' ELSE 'Not recorded' END AS payment,orders.status,payment_receipts.reference AS payment_reference,orders.user AS customer_id FROM orders JOIN schools ON schools.id=orders.school JOIN users ON users.id=orders.user LEFT JOIN student_profiles ON student_profiles.user=users.id JOIN products ON products.id=orders.product LEFT JOIN payment_receipts ON payment_receipts.order_id=orders.id"+(' WHERE orders.school=?' if selected else '')+' ORDER BY orders.id DESC',(int(selected),) if selected else ()).fetchall()
+                groups={}
+                for item in rows:
+                    ref=item['payment_reference'] or ''
+                    match=re.fullmatch(r'(pay_[A-Za-z0-9]+):'+str(item['id']),ref)
+                    key=(item['customer_id'],item['institution'],match.group(1) if match else 'single-'+str(item['id']))
+                    groups.setdefault(key,[]).append(item)
+                body+='<p>One group per checkout. Expand a group to manage individual items. Older orders without a shared online payment reference remain separate.</p>'
+                for items in groups.values():
+                    first=items[0]
+                    group_id='U4M-'+str(min(x['id'] for x in items))
+                    total=sum(x['total'] for x in items)
+                    paid=sum(x['total'] for x in items if x['payment']=='Paid')
+                    payment='Paid' if all(x['payment']=='Paid' for x in items) else ('Partially paid' if paid else 'Not recorded')
+                    statuses={x['status'] for x in items}
+                    status=next(iter(statuses)) if len(statuses)==1 else ('Partially ready' if statuses <= {'Confirmed','In production','Ready'} and 'Ready' in statuses else 'Mixed: '+', '.join(sorted(statuses)))
+                    body+='<details style="border:1px solid #e4def1;border-radius:14px;padding:16px"><summary style="cursor:pointer;font-weight:700">'+e(group_id)+' · '+e(first['institution'])+' · '+e(first['student'])+' · GR '+e(first['gr_number'])+' · '+e(sum(x['qty'] for x in items))+' units · ₹'+e(total)+' · '+e(payment)+' · '+e(status)+'</summary>'
+                    body+=table(items,['id','product','size','qty','total','payment','status'])
+                    for item in items:
+                        if item['status']!='Cancelled':
+                            body+=form('/admin-status','<input type="hidden" name="id" value="'+e(item['id'])+'"><label>Item '+e(item['id'])+' · '+e(item['product'])+'<select name="status">'+''.join('<option'+(' selected' if x==item['status'] else '')+'>'+x+'</option>' for x in ['Confirmed','In production','Ready','Dispatched','Delivered'])+'</select></label>',csrf).replace('<button>Submit</button>','<button>Update item</button>')
+                    body+='</details>'
+
                 body+='<h2 id="payments">Payment reconciliation</h2><p>Record only payments independently confirmed in your bank or payment provider account. Razorpay test payments are recorded automatically after verification. Manual reconciliation remains available.</p>'+form('/record-payment',inp('id','Order ID','number')+inp('amount','Received amount in INR','number')+inp('reference','Unique bank / payment reference'),csrf)
                 body+=table(c.execute('SELECT order_id,reference,amount FROM payment_receipts ORDER BY order_id DESC'),['order_id','reference','amount'])
                 body+='<h2 id="shipments">Shipment tracking</h2>'+form('/shipment',inp('id','Order ID','number')+inp('carrier','Courier name')+inp('tracking','Tracking number'),csrf)+table(c.execute('SELECT * FROM shipment_details ORDER BY order_id DESC'),['order_id','carrier','tracking'])
