@@ -207,29 +207,24 @@ def app(env,start):
                     c.execute('DELETE FROM cart_items WHERE user=? AND product=? AND size=?',(u['id'],int(d['product']),d['size']))
                 elif path=='/razorpay-start' and role=='student':
                     c.execute('BEGIN IMMEDIATE')
-                    rows=c.execute("SELECT * FROM orders WHERE user=? AND status='Pending' AND id NOT IN (SELECT order_id FROM payment_receipts) ORDER BY id",(u['id'],)).fetchall()
-                    if not rows: raise ValueError()
-                    ids=[x['id'] for x in rows]
-                    if any(c.execute('SELECT 1 FROM razorpay_orders WHERE order_id=?',(oid,)).fetchone() for oid in ids): raise ValueError('Legacy checkout requires reconciliation')
-                    encoded=json.dumps(ids)
-                    amount=sum(x['total'] for x in rows)*100
+                    rows=c.execute("SELECT cart_items.*,products.price,products.stock,products.school FROM cart_items JOIN products ON products.id=cart_items.product WHERE cart_items.user=? ORDER BY product,size",(u['id'],)).fetchall()
+                    if not rows or any(x['school']!=school or x['qty']<1 or x['qty']>x['stock'] for x in rows): raise ValueError()
+                    snapshot=[{'product':x['product'],'size':x['size'],'qty':x['qty'],'price':x['price']} for x in rows]
+                    encoded=json.dumps(snapshot,sort_keys=True)
+                    amount=sum(x['qty']*x['price'] for x in rows)*100
                     if amount<=0: raise ValueError()
                     existing=c.execute('SELECT * FROM cart_payments WHERE user_id=? AND order_ids=? AND payment_id IS NULL',(u['id'],encoded)).fetchone()
                     if existing:
-                        if existing['amount']!=amount: raise ValueError()
                         gid=existing['gateway_id']
                     else:
-                        for active in c.execute('SELECT order_ids FROM cart_payments WHERE user_id=? AND payment_id IS NULL',(u['id'],)):
-                            if set(ids).intersection(json.loads(active['order_ids'])): raise ValueError('Finish existing checkout first')
                         gateway=razorpay_api('orders',{'amount':amount,'currency':'INR','receipt':'u4m-cart-'+secrets.token_hex(10)})
                         gid=gateway['id']
                         c.execute('INSERT INTO cart_payments VALUES(?,?,?,?,NULL)',(gid,u['id'],amount,encoded))
                     c.commit()
-                    order={'total':amount//100,'qty':sum(x['qty'] for x in rows),'size':'Multiple sizes'}
+                    order={'total':amount//100,'qty':sum(x['qty'] for x in rows),'size':'Selected sizes'}
                     oid=gid
                     options={'key':os.getenv('RAZORPAY_KEY_ID',''),'amount':amount,'currency':'INR','name':'U4M (TEST MODE)','order_id':gid,'description':'Uniform cart payment'}
-                    if not options['key'].startswith('rzp_test_'): raise ValueError()
-                    checkout=PAY_STYLE+'<main class="payjourney">'+ordering_guide(3)+'<div class="paylayout"><section class="paypanel"><span class="paytag">TEST MODE</span><h2>Secure checkout</h2><p>Complete your uniform order with Razorpay. Choose your preferred payment method in the secure checkout window.</p><div class="paymethods"><span>UPI</span><span>Cards</span><span>Net banking</span></div><button id="pay">Pay securely · ₹'+e(order['total'])+'</button><p id="paymessage" role="status">No real money will be collected.</p><a class="payback" href="/portal?view=payment">← Back to payment</a></section><aside class="paypanel"><span class="paytag">ORDER SUMMARY</span><h2>Uniform order</h2><p>Quantity: '+e(order['qty'])+' · Size: '+e(order['size'])+'</p><hr><p>Total payable</p><div class="paytotal">₹'+e(order['total'])+'</div><p>Payment processed by Razorpay. Your order is confirmed only after verification.</p></aside></div></main><form id="verify" method="post" action="/razorpay-verify"><input type="hidden" name="csrf" value="'+e(u['csrf'])+'"><input type="hidden" name="id" value="'+e(oid)+'"><input type="hidden" name="payment"><input type="hidden" name="signature"></form><script src="https://checkout.razorpay.com/v1/checkout.js"></script><script>const opts='+json.dumps(options).replace('<','\\u003c')+';opts.handler=function(r){const f=document.getElementById("verify");f.elements.payment.value=r.razorpay_payment_id;f.elements.signature.value=r.razorpay_signature;f.submit()};opts.modal={ondismiss:function(){document.getElementById("paymessage").textContent="Checkout closed. You can try again."}};document.getElementById("pay").onclick=function(){if(typeof Razorpay==="undefined"){document.getElementById("paymessage").textContent="Checkout could not load. Please refresh and retry.";return}const r=new Razorpay(opts);r.on("payment.failed",function(){document.getElementById("paymessage").textContent="Payment unsuccessful. Please try again."});r.open()};</script>'
+                    checkout=PAY_STYLE+'<main class="payjourney">'+ordering_guide(3)+'<div class="paylayout"><section class="paypanel"><span class="paytag">TEST MODE</span><h2>Secure checkout</h2><p>Complete your uniform order with Razorpay. Choose your preferred payment method in the secure checkout window.</p><div class="paymethods"><span>UPI</span><span>Cards</span><span>Net banking</span></div><button id="pay">Pay securely · ₹'+e(order['total'])+'</button><p id="paymessage" role="status">No real money will be collected.</p><a class="payback" href="/portal?view=cart">← Back to cart</a></section><aside class="paypanel"><span class="paytag">ORDER SUMMARY</span><h2>Uniform order</h2><p>Quantity: '+e(order['qty'])+' · Size: '+e(order['size'])+'</p><hr><p>Total payable</p><div class="paytotal">₹'+e(order['total'])+'</div><p>Payment processed by Razorpay. Your order is confirmed only after verification.</p></aside></div></main><form id="verify" method="post" action="/razorpay-verify"><input type="hidden" name="csrf" value="'+e(u['csrf'])+'"><input type="hidden" name="id" value="'+e(oid)+'"><input type="hidden" name="payment"><input type="hidden" name="signature"></form><script src="https://checkout.razorpay.com/v1/checkout.js"></script><script>const opts='+json.dumps(options).replace('<','\\u003c')+';opts.handler=function(r){const f=document.getElementById("verify");f.elements.payment.value=r.razorpay_payment_id;f.elements.signature.value=r.razorpay_signature;f.submit()};opts.modal={ondismiss:function(){document.getElementById("paymessage").textContent="Checkout closed. Your items are still in your cart."}};document.getElementById("pay").onclick=function(){if(typeof Razorpay==="undefined"){document.getElementById("paymessage").textContent="Checkout could not load. Please refresh and retry.";return}const r=new Razorpay(opts);r.on("payment.failed",function(){document.getElementById("paymessage").textContent="Payment unsuccessful. Your items are still in your cart."});r.open()};</script>'
                     return send(page(checkout))
                 elif path=='/razorpay-verify' and role=='student':
                     c.execute('BEGIN IMMEDIATE')
@@ -244,26 +239,20 @@ def app(env,start):
                     if batch['payment_id']:
                         if batch['payment_id']!=pid: raise ValueError()
                     else:
-                        ids=json.loads(batch['order_ids'])
-                        rows=[c.execute("SELECT * FROM orders WHERE id=? AND user=? AND status='Pending'",(oid,u['id'])).fetchone() for oid in ids]
-                        if not all(rows) or sum(x['total'] for x in rows)*100!=batch['amount']: raise ValueError()
-                        for order in rows:
-                            oid=order['id']
-                            c.execute('INSERT INTO payment_receipts VALUES(?,?,?,?)',(oid,pid+':'+str(oid),order['total'],u['id']))
-                            c.execute("UPDATE orders SET status='Confirmed' WHERE id=?",(oid,))
+                        items=json.loads(batch['order_ids'])
+                        if not items or not isinstance(items[0],dict): raise ValueError('Legacy payment requires reconciliation')
+                        if sum(x['qty']*x['price'] for x in items)*100!=batch['amount']: raise ValueError()
+                        for item in items:
+                            changed=c.execute('UPDATE products SET stock=stock-? WHERE id=? AND school=? AND stock>=?',(item['qty'],item['product'],school,item['qty'])).rowcount
+                            if changed!=1: raise ValueError('Paid order requires stock reconciliation')
+                            cur=c.execute("INSERT INTO orders(user,school,product,size,qty,total,status) VALUES(?,?,?,?,?,?,'Confirmed') RETURNING id",(u['id'],school,item['product'],item['size'],item['qty'],item['qty']*item['price']))
+                            oid=cur.fetchone()['id']
+                            c.execute('INSERT INTO payment_receipts VALUES(?,?,?,?)',(oid,pid+':'+str(oid),item['qty']*item['price'],u['id']))
+                            c.execute('DELETE FROM cart_items WHERE user=? AND product=? AND size=? AND qty=?',(u['id'],item['product'],item['size'],item['qty']))
                         c.execute('UPDATE cart_payments SET payment_id=? WHERE gateway_id=?',(pid,gid))
                     return redirect('/portal?view=confirmation')
                 elif path=='/checkout' and role=='student':
-                    c.execute('BEGIN IMMEDIATE')
-                    if c.execute('SELECT 1 FROM cart_payments WHERE user_id=? AND payment_id IS NULL',(u['id'],)).fetchone(): return redirect('/portal?view=payment')
-                    items=c.execute('SELECT cart_items.*,products.price,products.stock,products.school FROM cart_items JOIN products ON products.id=cart_items.product WHERE cart_items.user=?',(u['id'],)).fetchall()
-                    if not items: raise ValueError()
-                    for item in items:
-                        if item['school']!=school or item['qty']<1: raise ValueError()
-                        changed=c.execute('UPDATE products SET stock=stock-? WHERE id=? AND school=? AND stock>=?',(item['qty'],item['product'],school,item['qty'])).rowcount
-                        if changed!=1: raise ValueError()
-                        c.execute('INSERT INTO orders(user,school,product,size,qty,total) VALUES(?,?,?,?,?,?)',(u['id'],school,item['product'],item['size'],item['qty'],item['qty']*item['price']))
-                    c.execute('DELETE FROM cart_items WHERE user=?',(u['id'],))
+                    return redirect('/portal?view=payment')
                 elif path=='/order' and role=='student':
                     qty=int(d['qty']); size=d['size']; prod=c.execute('SELECT * FROM products WHERE id=? AND school=?',(int(d['product']),school)).fetchone()
                     if not prod or qty<1 or qty>prod['stock'] or size not in ['XS','S','M','L','XL','XXL']: raise ValueError()
@@ -437,12 +426,11 @@ def app(env,start):
             if cart: body+=PAY_STYLE+'<aside class="paypanel paycart"><span class="paytag">ORDER SUMMARY</span><p>'+e(sum(i['qty'] for i in cart))+' item(s) in your cart</p><h3>Total payable</h3><div class="paytotal">₹'+e(total)+'</div>'+form('/checkout','',csrf).replace('<button>Submit</button>','<button>Continue to payment →</button>')+'<p>Test checkout · No real money collected. Payment is currently per order item.</p></aside>'
             body+='</div>'
             body+='</section><section class="shopsection" id="payment"><h2>Complete your payment</h2><p>Pay the full amount in one secure transaction. Orders are confirmed only after payment verification.</p>'
-            pending_rows=c.execute("SELECT * FROM orders WHERE user=? AND status='Pending' AND id NOT IN (SELECT order_id FROM payment_receipts)",(u['id'],)).fetchall()
+            pending_rows=c.execute("SELECT cart_items.*,products.price FROM cart_items JOIN products ON products.id=cart_items.product WHERE cart_items.user=?",(u['id'],)).fetchall()
             if pending_rows:
-                total=sum(x['total'] for x in pending_rows)
-                body+=PAY_STYLE+'<div class="payaction"><div><small>FULL CART PAYMENT · '+e(len(pending_rows))+' items</small><strong>₹'+e(total)+'</strong></div>'+form('/razorpay-start','',csrf).replace('<button>Submit</button>','<button>Pay total →</button>')+'</div>'
-            if not c.execute("SELECT 1 FROM orders WHERE user=? AND status='Pending' LIMIT 1",(u['id'],)).fetchone():
-                body+='<p>No outstanding payments.</p><a href="/portal?view=cart">Return to shopping cart</a>'
+                total=sum(x['qty']*x['price'] for x in pending_rows)
+                body+=PAY_STYLE+'<div class="payaction"><div><small>FULL CART PAYMENT</small><strong>₹'+e(total)+'</strong></div>'+form('/razorpay-start','',csrf).replace('<button>Submit</button>','<button>Pay total →</button>')+'</div>'
+            else: body+='<p>Your cart is empty.</p><a href="/portal?view=cart">Return to shopping cart</a>'
             body+='</section><section class="shopsection" id="confirmation"><h2>Payment confirmation</h2>'
             if c.execute("SELECT 1 FROM payment_receipts JOIN orders ON orders.id=payment_receipts.order_id WHERE orders.user=? LIMIT 1",(u['id'],)).fetchone():
                 body+='<p>Your verified payment has been recorded. You can track confirmed orders separately.</p><a href="/portal?view=orders">View confirmed orders</a>'
