@@ -24,7 +24,38 @@ def enquiry():
 cards = '<div class="sector-grid">'+card('education','Schools &amp; Institutions','Uniforms for schools, colleges and educational institutions.',24971955)+card('industrial','Professional Workwear','Practical uniforms for industrial and corporate teams.',3862130)+'</div>'
 HOME = wrap('<section class="hero corporate-hero home-video"><video class="home-film" autoplay muted loop playsinline preload="auto" aria-hidden="true"><source src="/hero.mp4" type="video/mp4"></video>'+'<div class="u4m-home-message"><h1>Made for people.<br>Built for purpose.</h1></div><div class="u4m-home-access"><strong>myU4M</strong><a href="/portal" aria-label="Access myU4M"><span class="portal-button">Access myU4M →</span></a><small class="portal-caption">Uniform ordering, tracking and support</small></div>'+'<a class="hero-scroll" href="#collections" aria-label="Scroll down to collections">Scroll down ↓</a></section><section id="collections"><h2>Two collections. One uniform partner.</h2>'+cards+'</section><section class="intro"><h2>From design to delivery.</h2><p>Fabric selection, sampling, production, quality checks and coordinated supply.</p><a href="/company/who-we-are">About U4M →</a></section><section class="intro"><h2>Need uniforms for another industry?</h2><p>We can discuss custom uniform solutions tailored to your business.</p></section>'+enquiry())
 def catalogue(title,description,pid,products):
-    return wrap(banner(title,description)+_photo(pid,title,True)+'<section><h2>Our collection</h2><div class="sector-grid">'+''.join('<article><h3>'+name+'</h3><p>'+desc+'</p></article>' for name,desc in products)+'</div></section>'+enquiry())
+    education = pid == 24971955
+    tags = ['Everyday essentials','Formal wear','Activewear','Personalisation'] if education else ['Everyday workwear','Industrial garments','Professional apparel','Visibility']
+    details = ''.join('<article class="catalog-item"><div class="catalog-item-top"><span>'+str(i+1).zfill(2)+'</span><small>'+tags[i]+'</small></div><h3>'+name+'</h3><p>'+desc+'</p><a href="/company/contact">Discuss requirements <span aria-hidden="true">↗</span></a></article>' for i,(name,desc) in enumerate(products))
+    return wrap("""<style>
+.catalog-ui{color:#171717;background:white;padding:clamp(18px,4vw,64px)}
+.catalog-ui .catalog-back{display:inline-block;color:#555;text-decoration:none;font-size:13px;margin:0 0 24px}
+.catalog-ui .catalog-hero{display:grid;grid-template-columns:1fr 1fr;min-height:420px;background:#f1f1ee;overflow:hidden}
+.catalog-ui .catalog-copy{display:flex;flex-direction:column;justify-content:center;padding:clamp(24px,5vw,76px)}
+.catalog-ui .catalog-kicker,.catalog-ui .catalog-section small{font-size:11px;letter-spacing:.17em;font-weight:600;color:#666}
+.catalog-ui h1{font-size:clamp(38px,5vw,76px);letter-spacing:-.055em;line-height:1.03;margin:18px 0;font-weight:600}
+.catalog-ui .catalog-copy p{font-size:clamp(16px,1.6vw,21px);line-height:1.6;color:#555;margin:0 0 28px}
+.catalog-ui .catalog-hero figure{height:100%;margin:0!important;border-radius:0!important}
+.catalog-ui .catalog-hero figure img{height:100%!important;min-height:420px;object-fit:cover}
+.catalog-ui .catalog-primary{align-self:flex-start;background:#171717;color:white;padding:14px 22px;text-decoration:none;border-radius:2px}
+.catalog-ui .catalog-section{padding:clamp(40px,6vw,90px) 0}
+.catalog-ui .catalog-section h2{font-size:clamp(32px,4vw,58px);letter-spacing:-.045em;margin:12px 0 28px;line-height:1.1}
+.catalog-ui .catalog-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.catalog-ui .catalog-item{display:flex;flex-direction:column;align-items:flex-start;min-height:250px;border:1px solid #dededb;background:#fafaf8;padding:clamp(22px,3vw,40px);transition:background .25s,border-color .25s}
+.catalog-ui .catalog-item:hover{background:#f0f0ed;border-color:#aaa}
+.catalog-ui .catalog-item-top{display:flex;justify-content:space-between;align-items:center;width:100%;gap:12px;margin-bottom:30px}
+.catalog-ui .catalog-item-top>span{font-size:28px;font-weight:400;color:#777}
+.catalog-ui .catalog-item h3{font-size:clamp(23px,2.7vw,36px);letter-spacing:-.035em;line-height:1.1;margin:0 0 12px}
+.catalog-ui .catalog-item p{color:#555;line-height:1.6;margin:0 0 25px}
+.catalog-ui .catalog-item a{margin-top:auto;color:#171717;text-decoration:none;border-bottom:1px solid #999;padding-bottom:6px;font-size:14px}
+.catalog-ui .catalog-item a span{margin-left:12px}
+.catalog-ui .catalog-end{display:flex;justify-content:space-between;align-items:center;gap:24px;border-top:1px solid #ddd;padding:32px 0}
+.catalog-ui .catalog-end h2{font-size:clamp(24px,3vw,40px);letter-spacing:-.04em;margin:0 0 8px}
+.catalog-ui .catalog-end p{margin:0;color:#555}
+.catalog-ui a:focus-visible{outline:3px solid #bd202e;outline-offset:4px}
+@media(max-width:720px){.catalog-ui .catalog-hero,.catalog-ui .catalog-grid{grid-template-columns:1fr}.catalog-ui .catalog-hero figure img{min-height:0;height:300px!important}.catalog-ui .catalog-end{align-items:flex-start;flex-direction:column}}
+@media(prefers-reduced-motion:reduce){.catalog-ui .catalog-item{transition:none}}
+</style><div class="catalog-ui"><a class="catalog-back" href="/company/uniforms">← All uniform collections</a><div class="catalog-hero"><div class="catalog-copy"><small class="catalog-kicker">U4M / """+('EDUCATION' if education else 'PROFESSIONAL WORKWEAR')+'</small><h1>'+title+'</h1><p>'+description+'</p><a class="catalog-primary" href="#catalog-products">Explore our range ↓</a></div>'+_photo(pid,title,True)+'</div><section class="catalog-section" id="catalog-products"><small>THE COLLECTION / 04 CATEGORIES</small><h2>Designed for your people.</h2><div class="catalog-grid">'+details+'</div></section><div class="catalog-end"><div><h2>Let’s build your uniform program.</h2><p>Discuss your garment requirements, sizing and branding with U4M.</p></div><a class="catalog-primary" href="/company/contact">Talk to our specialists →</a></div></div>')
 PAGES = {
 'education': catalogue('Schools &amp; Institutions','Coordinated uniforms for everyday school and college life.',24971955,[('School uniforms','Shirts, trousers, shorts, skirts and pinafores.'),('College uniforms','Formal shirts, trousers and blazers.'),('Sportswear','Polos, T-shirts and track pants.'),('Custom branding','Institution colours and embroidered emblems.')]),
 'industrial': catalogue('Professional Workwear','Uniforms for manufacturing, logistics, engineering and corporate teams.',3862130,[('Work shirts &amp; trousers','Practical fits and functional pockets.'),('Coveralls','Garments developed around job requirements.'),('Corporate uniforms','Coordinated shirts, polos and trousers.'),('High-visibility workwear','Specifications and any required certification to be agreed and verified.')]),
