@@ -286,3 +286,13 @@ PAGES['who-we-are'] += """<style>
 .ua #uaRevolution>div{transform:translateY(var(--ua-rise,0px));opacity:var(--ua-reveal,1)}
 @media(prefers-reduced-motion:reduce){.ua #uaHero{position:relative;top:auto}.ua #uaRevolution{box-shadow:none}.ua #uaRevolution>div{transform:none;opacity:1}}
 </style><script>(()=>{const h=document.getElementById('uaHero'),r=document.getElementById('uaRevolution');if(!h||!r||matchMedia('(prefers-reduced-motion: reduce)').matches)return;let pending=false;const clamp=x=>Math.max(0,Math.min(1,x));function draw(){pending=false;const p=clamp(1-(r.getBoundingClientRect().top-h.getBoundingClientRect().top)/Math.max(1,h.offsetHeight));h.style.setProperty('--ua-scale',1+p*.055);h.style.setProperty('--ua-opacity',1-p*.25);h.style.setProperty('--ua-copy',1-clamp(p*1.5));const q=clamp(p*2);r.style.setProperty('--ua-rise',(1-q)*24+'px');r.style.setProperty('--ua-reveal',.65+.35*q)}function tick(){if(!pending){pending=true;requestAnimationFrame(draw)}}addEventListener('scroll',tick,{passive:true});addEventListener('resize',tick);draw()})();</script>"""
+
+PAGES['who-we-are'] += """<style>
+.ua #uaRevolution{position:sticky;top:0;z-index:2}
+.ua #uaDifference{position:relative;z-index:3;background:#fff;box-shadow:0 -14px 42px #0001}
+.ua #uaDifference~section{z-index:3}
+.ua #uaDifference.reveal.pending{opacity:1;transform:none}
+.ua #uaRevolution>div{opacity:calc(var(--ua-reveal,1) * var(--ua-exit,1));transform:translateY(calc(var(--ua-rise,0px) - var(--ua-lift,0px)))}
+.ua #uaDifference>div{opacity:var(--ua-third-opacity,1);transform:translateY(var(--ua-third-rise,0px))}
+@media(prefers-reduced-motion:reduce){.ua #uaRevolution{position:relative;top:auto}.ua #uaDifference{box-shadow:none}.ua #uaDifference>div,.ua #uaRevolution>div{opacity:1;transform:none}}
+</style><script>(()=>{const a=document.getElementById('uaRevolution'),b=document.getElementById('uaDifference');if(!a||!b||matchMedia('(prefers-reduced-motion: reduce)').matches)return;let queued=false;const clamp=x=>Math.max(0,Math.min(1,x));function draw(){queued=false;const p=clamp(1-(b.getBoundingClientRect().top-a.getBoundingClientRect().top)/Math.max(1,a.offsetHeight));a.style.setProperty('--ua-exit',1-clamp(p*1.5));a.style.setProperty('--ua-lift',p*30+'px');const q=clamp(1-b.getBoundingClientRect().top/innerHeight);b.style.setProperty('--ua-third-opacity',.65+.35*clamp(q*2));b.style.setProperty('--ua-third-rise',(1-clamp(q*2))*24+'px')}function tick(){if(!queued){queued=true;requestAnimationFrame(draw)}}addEventListener('scroll',tick,{passive:true});addEventListener('resize',tick);draw()})();</script>"""
