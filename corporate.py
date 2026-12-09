@@ -26,7 +26,11 @@ HOME = wrap('<section class="hero corporate-hero home-video"><video class="home-
 def catalogue(title,description,pid,products):
     education = pid == 24971955
     tags = ['Everyday essentials','Formal wear','Activewear','Personalisation'] if education else ['Everyday workwear','Industrial garments','Professional apparel','Visibility']
-    details = ''.join('<article class="catalog-item"><div class="catalog-item-top"><span>'+str(i+1).zfill(2)+'</span><small>'+tags[i]+'</small></div><h3>'+name+'</h3><p>'+desc+'</p><a href="/company/contact">Discuss requirements <span aria-hidden="true">↗</span></a></article>' for i,(name,desc) in enumerate(products))
+    photo_ids = [7395467,32258112,38675819,32641537] if education else [35383622,4820842,8353811,37556455]
+    def category_photo(i):
+        base = 'https://images.pexels.com/photos/{0}/pexels-photo-{0}.jpeg?auto=compress&amp;cs=tinysrgb&amp;w='.format(photo_ids[i])
+        return '<div class="catalog-photo"><img loading="lazy" decoding="async" alt="Illustrative '+products[i][0]+'" src="'+base+'1200" srcset="'+base+'800 800w, '+base+'1600 1600w, '+base+'3840 3840w" sizes="(max-width:720px) 90vw, 45vw"></div>'
+    details = ''.join('<article class="catalog-item">'+category_photo(i)+'<div class="catalog-item-body"><div class="catalog-item-top"><span>'+str(i+1).zfill(2)+'</span><small>'+tags[i]+'</small></div><h3>'+name+'</h3><p>'+desc+'</p><a href="/company/contact">Discuss requirements <span aria-hidden="true">↗</span></a></div></article>' for i,(name,desc) in enumerate(products))
     return wrap("""<style>
 .catalog-ui{color:#171717;background:white;padding:clamp(18px,4vw,64px)}
 .catalog-ui .catalog-back{display:inline-block;color:#555;text-decoration:none;font-size:13px;margin:0 0 24px}
@@ -42,6 +46,12 @@ def catalogue(title,description,pid,products):
 .catalog-ui .catalog-section h2{font-size:clamp(32px,4vw,58px);letter-spacing:-.045em;margin:12px 0 28px;line-height:1.1}
 .catalog-ui .catalog-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .catalog-ui .catalog-item{display:flex;flex-direction:column;align-items:flex-start;min-height:250px;border:1px solid #dededb;background:#fafaf8;padding:clamp(22px,3vw,40px);transition:background .25s,border-color .25s}
+.catalog-ui .catalog-item{padding:0;overflow:hidden}
+.catalog-ui .catalog-photo{width:100%;aspect-ratio:4/3;overflow:hidden;background:#e8e8e5}
+.catalog-ui .catalog-photo img{display:block;width:100%;height:100%;object-fit:cover;object-position:center;transition:transform .5s ease}
+.catalog-ui .catalog-item:hover .catalog-photo img{transform:scale(1.035)}
+.catalog-ui .catalog-item-body{display:flex;flex-direction:column;align-items:flex-start;flex:1;width:100%;box-sizing:border-box;padding:clamp(22px,3vw,40px)}
+@media(prefers-reduced-motion:reduce){.catalog-ui .catalog-photo img{transition:none!important;transform:none!important}}
 .catalog-ui .catalog-item:hover{background:#f0f0ed;border-color:#aaa}
 .catalog-ui .catalog-item-top{display:flex;justify-content:space-between;align-items:center;width:100%;gap:12px;margin-bottom:30px}
 .catalog-ui .catalog-item-top>span{font-size:28px;font-weight:400;color:#777}
