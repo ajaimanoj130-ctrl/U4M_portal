@@ -40,7 +40,7 @@ PAGES['uniforms']=wrap("""<style>
 body:has(.uniforms-ui) .uniforms-ui .sector{padding:0 0 28px;background:white;border:1px solid #e5e5e5;border-radius:8px;overflow:hidden;transition:box-shadow .25s,border-color .25s}
 body:has(.uniforms-ui) .uniforms-ui .sector:hover{background:white;border-color:#aaa;box-shadow:0 12px 32px #00000012}
 .uniforms-ui .sector figure{border-radius:0!important;margin:0 0 12px!important;background:#f5f5f3}
-.uniforms-ui .sector figure img{height:clamp(220px,30vw,400px)!important;transition:transform .5s ease;transform-origin:center}
+.uniforms-ui .sector[href$='/industrial'] figure img{object-position:center 78%}.uniforms-ui .sector[href$='/education'] figure img{object-position:center 72%}.uniforms-ui .sector figure img{height:clamp(220px,30vw,400px)!important;transition:transform .5s ease;transform-origin:center}
 .uniforms-ui .sector:hover figure img{transform:scale(1.025)}
 .uniforms-ui .sector figure figcaption{position:relative;background:#f5f5f3;padding:6px 12px!important}
 .uniforms-ui .sector h3,.uniforms-ui .sector p,.uniforms-ui .sector span{margin-left:clamp(20px,3vw,34px);margin-right:clamp(20px,3vw,34px)}
@@ -50,7 +50,7 @@ body:has(.uniforms-ui) .uniforms-ui .sector:hover{background:white;border-color:
 .uniforms-ui .sector:focus-visible{outline:3px solid #bd202e;outline-offset:4px}
 @media(max-width:650px){.uniforms-ui .sector-grid{grid-template-columns:1fr;margin-top:20px}.uniforms-ui .sector figure img{height:260px!important}}
 @media(prefers-reduced-motion:reduce){.uniforms-ui .sector,.uniforms-ui .sector figure img{transition:none!important;transform:none!important}}
-</style><div class="uniforms-ui">"""+banner('Our collections','Uniform solutions for education and professional workplaces.')+cards+'</div>')
+</style><div class="uniforms-ui">"""+banner('Our collections','Uniform solutions for education and professional workplaces.')+cards.replace('24971955','35995763').replace('3862130','38960378')+'</div>')
 
 PAGES['approach']=wrap(banner('Our Approach','From design to delivery.')+'<section class="intro"><p>Requirements, fabric selection, sampling, manufacturing, quality checks and delivery.</p></section>'+enquiry())
 
