@@ -33,24 +33,32 @@ PAGES = {
 'industries':wrap(banner('Our collections','Uniform solutions for education and professional workplaces.')+cards),
 }
 PAGES['uniforms']=wrap("""<style>
-.uniforms-ui .page-banner{background:#f5f5f3;padding:clamp(30px,6vw,78px) 5%;border:0;border-radius:0}
-.uniforms-ui .page-banner h1{font-size:clamp(42px,6vw,80px);line-height:1.04;margin:0 0 18px;letter-spacing:-.055em}
-.uniforms-ui .page-banner p{margin:0;color:#555;font-size:clamp(17px,2vw,21px);line-height:1.55}
-.uniforms-ui .sector-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,3vw,32px);margin:32px 0 0}
-body:has(.uniforms-ui) .uniforms-ui .sector{padding:0 0 28px;background:white;border:1px solid #e5e5e5;border-radius:8px;overflow:hidden;transition:box-shadow .25s,border-color .25s}
-body:has(.uniforms-ui) .uniforms-ui .sector:hover{background:white;border-color:#aaa;box-shadow:0 12px 32px #00000012}
-.uniforms-ui .sector figure{border-radius:0!important;margin:0 0 12px!important;background:#f5f5f3}
-.uniforms-ui .sector[href$='/industrial'] figure img{object-position:center 78%}.uniforms-ui .sector[href$='/education'] figure img{object-position:center 72%}.uniforms-ui .sector figure img{height:clamp(220px,30vw,400px)!important;transition:transform .5s ease;transform-origin:center}
-.uniforms-ui .sector:hover figure img{transform:scale(1.025)}
-.uniforms-ui .sector figure figcaption{position:relative;background:#f5f5f3;padding:6px 12px!important}
-.uniforms-ui .sector h3,.uniforms-ui .sector p,.uniforms-ui .sector span{margin-left:clamp(20px,3vw,34px);margin-right:clamp(20px,3vw,34px)}
-.uniforms-ui .sector h3{font-size:clamp(24px,3vw,34px);font-weight:500;letter-spacing:-.035em;line-height:1.15;margin-top:10px;margin-bottom:10px}
-.uniforms-ui .sector p{color:#555;line-height:1.65;margin-top:0;margin-bottom:24px}
-.uniforms-ui .sector span{align-self:flex-start;border-bottom:1px solid #222;padding-bottom:4px;font-weight:500}
+.uniforms-ui{background:#fff;color:#171717;padding:clamp(24px,5vw,76px) clamp(18px,5vw,80px) 70px}
+.uniforms-ui .collection-head{display:grid;grid-template-columns:1.4fr 1fr;align-items:end;gap:30px;padding:24px 0 40px;border-bottom:1px solid #ddd}
+.uniforms-ui .collection-kicker{font-size:11px;letter-spacing:.19em;font-weight:600;color:#666;display:block;margin-bottom:18px}
+.uniforms-ui .collection-head h1{font-size:clamp(44px,6.5vw,96px);line-height:.98;letter-spacing:-.06em;margin:0;font-weight:600}
+.uniforms-ui .collection-head p{font-size:clamp(16px,1.6vw,21px);line-height:1.6;color:#555;margin:0;max-width:38ch}
+.uniforms-ui .sector-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(14px,2vw,28px);margin:32px 0 0;padding:0}
+body:has(.uniforms-ui) .uniforms-ui .sector{position:relative;display:flex;flex-direction:column;justify-content:flex-end;min-height:clamp(420px,48vw,650px);padding:clamp(24px,3vw,48px);border:0;border-radius:4px;overflow:hidden;background:#252525;color:#fff;text-decoration:none;isolation:isolate;box-shadow:none}
+body:has(.uniforms-ui) .uniforms-ui .sector:hover{background:#252525;color:#fff;box-shadow:none}
+.uniforms-ui .sector figure{position:absolute;inset:0;margin:0!important;border-radius:0!important;z-index:-2}
+.uniforms-ui .sector figure img{width:100%;height:100%!important;object-fit:cover;object-position:center 72%;transition:transform .65s ease}
+.uniforms-ui .sector[href$='/industrial'] figure img{object-position:center 78%}
+.uniforms-ui .sector:after{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#000e 0%,#0009 32%,#0002 70%,#0004 100%);pointer-events:none}
+.uniforms-ui .sector:before{content:'01 / EDUCATION';position:absolute;top:28px;left:clamp(24px,3vw,48px);font-size:11px;letter-spacing:.15em;font-weight:600;color:white}
+.uniforms-ui .sector[href$='/industrial']:before{content:'02 / WORKWEAR'}
+.uniforms-ui .sector:hover figure img{transform:scale(1.045)}
+.uniforms-ui .sector h3{font-size:clamp(30px,4vw,54px);line-height:1.05;letter-spacing:-.045em;font-weight:500;color:#fff;margin:0 0 14px}
+.uniforms-ui .sector p{color:#fff;line-height:1.6;font-size:16px;margin:0 0 24px;max-width:36ch}
+.uniforms-ui .sector span{display:inline-flex;align-self:flex-start;align-items:center;padding:12px 18px;border:1px solid #fff9;border-radius:2px;color:white;font-size:14px;transition:background .2s,color .2s}
+.uniforms-ui .sector:hover span{background:white;color:#171717}
 .uniforms-ui .sector:focus-visible{outline:3px solid #bd202e;outline-offset:4px}
-@media(max-width:650px){.uniforms-ui .sector-grid{grid-template-columns:1fr;margin-top:20px}.uniforms-ui .sector figure img{height:260px!important}}
-@media(prefers-reduced-motion:reduce){.uniforms-ui .sector,.uniforms-ui .sector figure img{transition:none!important;transform:none!important}}
-</style><div class="uniforms-ui">"""+banner('Our collections','Uniform solutions for education and professional workplaces.')+cards.replace('24971955','35995763').replace('3862130','38960378')+'</div>')
+.uniforms-ui .collection-end{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:30px 0 0;margin-top:32px;border-top:1px solid #ddd}
+.uniforms-ui .collection-end p{margin:0;color:#555}
+.uniforms-ui .collection-end a{color:#171717;text-decoration:none;border-bottom:1px solid;padding-bottom:5px;white-space:nowrap}
+@media(max-width:700px){.uniforms-ui .collection-head,.uniforms-ui .sector-grid{grid-template-columns:1fr}.uniforms-ui .sector-grid{margin-top:22px}.uniforms-ui .collection-head{gap:18px;padding-bottom:24px}.uniforms-ui .collection-end{align-items:flex-start;flex-direction:column}.uniforms-ui .sector{min-height:420px!important}}
+@media(prefers-reduced-motion:reduce){.uniforms-ui .sector figure img,.uniforms-ui .sector span{transition:none!important;transform:none!important}}
+</style><div class="uniforms-ui"><header class="collection-head"><div><small class="collection-kicker">U4M / UNIFORM COLLECTIONS</small><h1>Uniforms for<br>every purpose.</h1></div><p>Uniform solutions for education and professional workplaces.</p></header>"""+cards.replace('24971955','35995763').replace('3862130','38960378')+'<div class="collection-end"><p>Looking for a tailored uniform solution?</p><a href="/company/contact">Talk to our specialists →</a></div></div>')
 
 PAGES['approach']=wrap(banner('Our Approach','From design to delivery.')+'<section class="intro"><p>Requirements, fabric selection, sampling, manufacturing, quality checks and delivery.</p></section>'+enquiry())
 
