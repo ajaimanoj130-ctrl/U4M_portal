@@ -306,3 +306,10 @@ body:has(.ua) main .ua + section.intro .cta{display:inline-block;flex-shrink:0;m
 </style>"""
 
 HOME += """<style>.home-story .craft-description{font-size:clamp(16px,1.65vw,24px);line-height:1.45;max-width:620px;margin:18px 0 0;color:#fff;font-weight:400}@media(max-width:700px){.home-story .craft-description{font-size:16px;margin-top:12px}}</style>"""
+
+HOME += """<style>
+body .home-story .craft-stage .craft-copy{top:4%;z-index:20;max-width:86%;color:#fff}
+body .home-story .craft-stage .craft-copy h2{color:inherit;font-size:clamp(34px,5.2vw,76px);line-height:1.04;margin:0}
+body .home-story .craft-stage .craft-copy .craft-description{display:block!important;visibility:visible!important;opacity:1!important;color:inherit!important;font-size:clamp(14px,1.25vw,19px);line-height:1.4;margin:10px 0 0;max-width:700px;text-shadow:inherit}
+@media(max-width:700px){body .home-story .craft-stage .craft-copy{top:4%;max-width:86%}body .home-story .craft-stage .craft-copy h2{font-size:clamp(28px,7vw,42px)}body .home-story .craft-stage .craft-copy .craft-description{font-size:14px}}
+</style>"""
