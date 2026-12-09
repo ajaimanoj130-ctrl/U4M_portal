@@ -264,3 +264,14 @@ PAGES['who-we-are'] += """<style>
 .ua #uaHero .film-card h2{background:transparent;color:white;backdrop-filter:none;-webkit-backdrop-filter:none;border-left:2px solid white;padding:0 0 0 16px;font-size:clamp(18px,2vw,30px);font-weight:500;letter-spacing:-.02em;text-shadow:0 2px 12px #0008}
 @media(max-width:720px){.ua #uaHero .fixed-title{font-size:clamp(36px,8vw,62px);left:6%;max-width:88%;letter-spacing:-.045em}.ua #uaHero .fixed-title:before{font-size:10px;margin-bottom:18px}.ua #uaHero .film-card>div{left:6%}}
 </style>"""
+
+# Homepage-only visual refinements; retain all existing content and motion.
+HOME += """<style>
+body:has(.home-video) .hero.home-video:before{content:'';position:absolute;inset:0;z-index:0;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.32),transparent 72%),linear-gradient(0deg,rgba(0,0,0,.23),transparent 42%)}
+body:has(.home-video) .hero.home-video .u4m-home-message h1{letter-spacing:-.045em;line-height:1.06;text-shadow:0 3px 24px #0005}
+.home-video .u4m-home-access{gap:12px}.home-video .u4m-home-access a{border-radius:3px;box-shadow:0 4px 18px #0002;transition:background .25s,color .25s,box-shadow .25s,transform .25s}.home-video .u4m-home-access a:hover,.home-video .u4m-home-access a:focus-visible{background:#f2f2f2;color:#171717;transform:translateY(-2px);box-shadow:0 8px 24px #0003}
+.home-video .hero-scroll{z-index:3;letter-spacing:.06em;font-size:11px}
+.home-story h2{letter-spacing:-.045em}.home-story .layer{border-radius:3px;box-shadow:0 14px 40px #0004}.home-story .management a{border-radius:2px;transition:background .2s}.home-story .management a:hover{background:#e9e9e9}
+body:has(.home-video) #sustainability h2{letter-spacing:-.045em}body:has(.home-video) #sustainability p{line-height:1.65}body:has(.home-video) #sustainability a{border-radius:2px}
+@media(prefers-reduced-motion:reduce){.home-video .u4m-home-access a,.home-story .management a{transition:none}.home-video .u4m-home-access a:hover,.home-video .u4m-home-access a:focus-visible{transform:none}}
+</style>"""
