@@ -1,7 +1,7 @@
 # Corporate presentation only; portal and database remain unchanged.
 def _photo(pid, alt, wide=False):
     return '<figure style="margin:0;overflow:hidden;border-radius:8px"><img src="https://images.pexels.com/photos/{0}/pexels-photo-{0}.jpeg?auto=compress&amp;cs=tinysrgb&amp;w={1}" alt="{2}" loading="{3}" style="display:block;width:100%;height:{4};object-fit:cover"><figcaption style="font-size:11px;padding:5px;color:#666">Illustrative photography · Pexels</figcaption></figure>'.format(pid, 1600 if wide else 800, alt, 'eager' if wide else 'lazy', 'clamp(240px,36vw,480px)' if wide else '220px')
-NAV = '<details><summary>About Us</summary><div class="submenu"><a href="/company/who-we-are">Who We Are</a><a href="/company/careers">Careers</a></div></details><a href="/company/uniforms">Uniforms</a><a href="/company/industries">Industries</a><a href="/company/approach">Our Approach</a><a href="/company/contact">Contact</a><a href="/company/contact">Request a quotation</a>'
+NAV = '<details><summary>About Us</summary><div class="submenu"><a href="/company/who-we-are">Who We Are</a><a href="/company/careers">Careers</a></div></details><a href="/company/uniforms">Uniforms</a><a href="/company/industries">Industries</a><a href="/company/approach">Our Approach</a><a href="/company/contact">Contact</a>'
 STYLE = """<style>
 .corporate-hero{position:relative}
 .hero-portal .portal-focus{transition:transform .2s,box-shadow .2s,background .2s}
