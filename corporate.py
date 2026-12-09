@@ -32,7 +32,25 @@ PAGES = {
 'contact':wrap(banner('Request a quotation','Tell us about your uniform requirements.')+'<section class="intro"><h2>Prepare your enquiry</h2><p>Include your organisation, garment types, quantities, size requirements and delivery location. Direct contact details will be published once confirmed.</p><p>Online enquiry submission is not yet available.</p></section>'),
 'industries':wrap(banner('Our collections','Uniform solutions for education and professional workplaces.')+cards),
 }
-PAGES['uniforms']=PAGES['industries']
+PAGES['uniforms']=wrap("""<style>
+.uniforms-ui .page-banner{background:#f5f5f3;padding:clamp(30px,6vw,78px) 5%;border:0;border-radius:0}
+.uniforms-ui .page-banner h1{font-size:clamp(42px,6vw,80px);line-height:1.04;margin:0 0 18px;letter-spacing:-.055em}
+.uniforms-ui .page-banner p{margin:0;color:#555;font-size:clamp(17px,2vw,21px);line-height:1.55}
+.uniforms-ui .sector-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,3vw,32px);margin:32px 0 0}
+body:has(.uniforms-ui) .uniforms-ui .sector{padding:0 0 28px;background:white;border:1px solid #e5e5e5;border-radius:8px;overflow:hidden;transition:box-shadow .25s,border-color .25s}
+body:has(.uniforms-ui) .uniforms-ui .sector:hover{background:white;border-color:#aaa;box-shadow:0 12px 32px #00000012}
+.uniforms-ui .sector figure{border-radius:0!important;margin:0 0 12px!important;background:#f5f5f3}
+.uniforms-ui .sector figure img{height:clamp(220px,30vw,400px)!important;transition:transform .5s ease;transform-origin:center}
+.uniforms-ui .sector:hover figure img{transform:scale(1.025)}
+.uniforms-ui .sector figure figcaption{position:relative;background:#f5f5f3;padding:6px 12px!important}
+.uniforms-ui .sector h3,.uniforms-ui .sector p,.uniforms-ui .sector span{margin-left:clamp(20px,3vw,34px);margin-right:clamp(20px,3vw,34px)}
+.uniforms-ui .sector h3{font-size:clamp(24px,3vw,34px);font-weight:500;letter-spacing:-.035em;line-height:1.15;margin-top:10px;margin-bottom:10px}
+.uniforms-ui .sector p{color:#555;line-height:1.65;margin-top:0;margin-bottom:24px}
+.uniforms-ui .sector span{align-self:flex-start;border-bottom:1px solid #222;padding-bottom:4px;font-weight:500}
+.uniforms-ui .sector:focus-visible{outline:3px solid #bd202e;outline-offset:4px}
+@media(max-width:650px){.uniforms-ui .sector-grid{grid-template-columns:1fr;margin-top:20px}.uniforms-ui .sector figure img{height:260px!important}}
+@media(prefers-reduced-motion:reduce){.uniforms-ui .sector,.uniforms-ui .sector figure img{transition:none!important;transform:none!important}}
+</style><div class="uniforms-ui">"""+banner('Our collections','Uniform solutions for education and professional workplaces.')+cards+'</div>')
 
 PAGES['approach']=wrap(banner('Our Approach','From design to delivery.')+'<section class="intro"><p>Requirements, fabric selection, sampling, manufacturing, quality checks and delivery.</p></section>'+enquiry())
 
