@@ -135,3 +135,9 @@ body:has(.home-video) .home-video .hero-scroll{font-size:18px!important}
 
 body:has(.home-video) header img{width:125px}
 @media(min-width:801px){body:has(.home-video) header{grid-template-columns:125px 1fr 125px}}
+
+/* Preserve the existing wordmark; enforce contrast and left alignment on interior pages. */
+body:not(:has(.home-video)) > header{background:#fff;color:#111}
+body:not(:has(.home-video)) > header > a:first-child{justify-self:start;align-self:center;margin-right:auto;flex-shrink:0}
+body:not(:has(.home-video)) > header .u4m-wordmark{color:#000!important;visibility:visible;opacity:1;display:block!important;line-height:1.1}
+@media(max-width:800px){body:not(:has(.home-video)) > header{justify-content:flex-start}body:not(:has(.home-video)) > header > a:first-child{margin-right:auto}}
