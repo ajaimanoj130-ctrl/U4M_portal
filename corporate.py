@@ -296,3 +296,11 @@ PAGES['who-we-are'] += """<style>
 .ua #uaDifference>div{opacity:var(--ua-third-opacity,1);transform:translateY(var(--ua-third-rise,0px))}
 @media(prefers-reduced-motion:reduce){.ua #uaRevolution{position:relative;top:auto}.ua #uaDifference{box-shadow:none}.ua #uaDifference>div,.ua #uaRevolution>div{opacity:1;transform:none}}
 </style><script>(()=>{const a=document.getElementById('uaRevolution'),b=document.getElementById('uaDifference');if(!a||!b||matchMedia('(prefers-reduced-motion: reduce)').matches)return;let queued=false;const clamp=x=>Math.max(0,Math.min(1,x));function draw(){queued=false;const p=clamp(1-(b.getBoundingClientRect().top-a.getBoundingClientRect().top)/Math.max(1,a.offsetHeight));a.style.setProperty('--ua-exit',1-clamp(p*1.5));a.style.setProperty('--ua-lift',p*30+'px');const q=clamp(1-b.getBoundingClientRect().top/innerHeight);b.style.setProperty('--ua-third-opacity',.65+.35*clamp(q*2));b.style.setProperty('--ua-third-rise',(1-clamp(q*2))*24+'px')}function tick(){if(!queued){queued=true;requestAnimationFrame(draw)}}addEventListener('scroll',tick,{passive:true});addEventListener('resize',tick);draw()})();</script>"""
+
+# Align the About page closing enquiry with its editorial content grid.
+PAGES['who-we-are'] += """<style>
+body:has(.ua) main .ua + section.intro{position:relative;z-index:4;box-sizing:border-box;width:100%;max-width:none;margin:0!important;padding:clamp(40px,6vw,88px) 7%!important;background:#f4f4f2;border-top:1px solid #dededb;display:flex;align-items:center;justify-content:space-between;gap:24px;text-align:left}
+body:has(.ua) main .ua + section.intro h2{font-size:clamp(30px,4vw,58px);line-height:1.08;letter-spacing:-.045em;margin:0;color:#171717}
+body:has(.ua) main .ua + section.intro .cta{display:inline-block;flex-shrink:0;margin:0;background:#171717;color:white;padding:16px 24px;border-radius:2px;text-decoration:none}
+@media(max-width:720px){body:has(.ua) main .ua + section.intro{flex-direction:column;align-items:flex-start}}
+</style>"""
