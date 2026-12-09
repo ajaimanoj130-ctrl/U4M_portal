@@ -275,3 +275,14 @@ body:has(.home-video) .hero.home-video .u4m-home-message h1{letter-spacing:-.045
 body:has(.home-video) #sustainability h2{letter-spacing:-.045em}body:has(.home-video) #sustainability p{line-height:1.65}body:has(.home-video) #sustainability a{border-radius:2px}
 @media(prefers-reduced-motion:reduce){.home-video .u4m-home-access a,.home-story .management a{transition:none}.home-video .u4m-home-access a:hover,.home-video .u4m-home-access a:focus-visible{transform:none}}
 </style>"""
+
+PAGES['who-we-are'] += """<style>
+.ua #uaHero{position:sticky;top:0;z-index:0}
+.ua #uaRevolution{position:relative;z-index:2;isolation:isolate;box-shadow:0 -16px 50px #0002;scroll-margin-top:0}
+.ua #uaRevolution~section{position:relative;z-index:2;background:#fff}
+.ua #uaHero .film{transform:scale(var(--ua-scale,1));opacity:var(--ua-opacity,1);transform-origin:center}
+.ua #uaHero .fixed-title,.ua #uaHero .down{opacity:var(--ua-copy,1)}
+.ua #uaRevolution.reveal.pending{opacity:1;transform:none}
+.ua #uaRevolution>div{transform:translateY(var(--ua-rise,0px));opacity:var(--ua-reveal,1)}
+@media(prefers-reduced-motion:reduce){.ua #uaHero{position:relative;top:auto}.ua #uaRevolution{box-shadow:none}.ua #uaRevolution>div{transform:none;opacity:1}}
+</style><script>(()=>{const h=document.getElementById('uaHero'),r=document.getElementById('uaRevolution');if(!h||!r||matchMedia('(prefers-reduced-motion: reduce)').matches)return;let pending=false;const clamp=x=>Math.max(0,Math.min(1,x));function draw(){pending=false;const p=clamp(1-(r.getBoundingClientRect().top-h.getBoundingClientRect().top)/Math.max(1,h.offsetHeight));h.style.setProperty('--ua-scale',1+p*.055);h.style.setProperty('--ua-opacity',1-p*.25);h.style.setProperty('--ua-copy',1-clamp(p*1.5));const q=clamp(p*2);r.style.setProperty('--ua-rise',(1-q)*24+'px');r.style.setProperty('--ua-reveal',.65+.35*q)}function tick(){if(!pending){pending=true;requestAnimationFrame(draw)}}addEventListener('scroll',tick,{passive:true});addEventListener('resize',tick);draw()})();</script>"""
