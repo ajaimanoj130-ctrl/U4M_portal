@@ -582,7 +582,7 @@ def app(env,start):
                 marker='<section class="shopsection" id="profile">'
                 body=body.replace(marker,ordering_guide(views.index(view))+marker,1)
             if view=='catalogue':
-                body=body.replace('<section class="shopsection" id="catalogue">','<section class="shopsection" id="catalogue">'+hero.replace('href="#catalogue"','href="/portal?view=cart"').replace('Shop the collection','View shopping cart'),1)
+                pass  # Catalogue starts directly with products; omit promotional hero.
             for key in views:
                 if key!=view: body=body.replace('<section class="shopsection" id="'+key+'">','<section hidden class="shopsection" id="'+key+'">',1)
             if view=='catalogue':
